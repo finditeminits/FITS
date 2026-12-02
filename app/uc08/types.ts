@@ -42,6 +42,8 @@ export type DetailLaporan = {
   sisa_hari?: number;
   pos_drop_off?: string | null;
   batas_penyerahan?: string | null;
+  // Laporan Temuan: Petugas meminta Pertanyaan Verifikasi diganti (UC-11).
+  perlu_ganti_pertanyaan?: boolean;
   riwayat: RiwayatStatus[];
 };
 

@@ -29,9 +29,13 @@ end $$;
 alter table public.laporan_kehilangan
   add column if not exists tanggal_kadaluarsa date
   default ((now() at time zone 'Asia/Jakarta')::date + 30);
-update public.laporan_kehilangan
-  set tanggal_kadaluarsa = (created_at at time zone 'Asia/Jakarta')::date + 30
-  where tanggal_kadaluarsa is null;
+-- Saat kolom ditambahkan, default now() mengisi laporan lama dengan tanggal hari itu + 30,
+-- bukan tanggal pembuatan + 30. Laporan yang belum pernah diperpanjang dikembalikan ke
+-- tanggal pembuatan + 30. Aman dijalankan ulang; laporan yang sudah diperpanjang tidak diubah.
+update public.laporan_kehilangan k
+  set tanggal_kadaluarsa = (k.created_at at time zone 'Asia/Jakarta')::date + 30
+  where (to_jsonb(k) ->> 'terakhir_diperpanjang') is null
+    and k.tanggal_kadaluarsa is distinct from (k.created_at at time zone 'Asia/Jakarta')::date + 30;
 
 -- Daftar Laporan Saya: gabungan laporan kehilangan dan temuan milik akun yang masuk.
 -- p_status dan p_jenis boleh null (tanpa saringan).
@@ -109,7 +113,11 @@ begin
              'deskripsi', t.deskripsi, 'lokasi', t.lokasi,
              'tanggal', t.tanggal_penemuan, 'foto_barang', t.foto_barang,
              'status_laporan', t.status_laporan::text, 'created_at', t.created_at,
-             'pos_drop_off', p.nama, 'batas_penyerahan', t.batas_penyerahan),
+             'pos_drop_off', p.nama, 'batas_penyerahan', t.batas_penyerahan,
+             -- UC-11 alternate 3: Petugas meminta penemu mengganti Pertanyaan Verifikasi yang tidak layak.
+             'perlu_ganti_pertanyaan', exists (
+               select 1 from public.pertanyaan_verifikasi pv
+               where pv.id_laporan = t.id and pv.status::text = 'Diganti')),
            t.created_at
       into v_laporan, v_dibuat
       from public.laporan_temuan t
