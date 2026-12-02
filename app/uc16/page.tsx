@@ -1,22 +1,28 @@
 'use client';
 
 // UC-16 Memperbarui Status Laporan: Halaman Petugas dan Halaman Pembaruan Status (insert page).
-import { useEffect, useState } from 'react';
+// Halaman Petugas juga memuat daftar Menunggu Penyerahan (UC-11) dan menu Keluar (UC-17).
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { cekPetugas } from '../uc15/repository';
+import { ambilMenungguPenyerahan } from '../uc11/repository';
+import type { PenyerahanMenunggu } from '../uc11/types';
 import type { AksesPetugas } from '../uc15/types';
 import { ambilDataPetugas, JENIS_DOKUMENTASI, periksaDokumentasi, selesaikan, statusBerikutnya } from './repository';
 import type { DataPetugas, JenisDokumentasi, Pekerjaan } from './types';
 import './uc16.css';
 
-const NAV = [['863b8.svg', 'Beranda', '/'], ['c3699.svg', 'Pekerjaan', '/uc16'], ['0685c.svg', 'Barang', '/uc15'], ['1d0ab.svg', 'Profil', '/uc02']];
+const NAV = [['863b8.svg', 'Beranda', '/'], ['c3699.svg', 'Pekerjaan', '/uc16'], ['0685c.svg', 'Barang', '/uc15'], ['1d0ab.svg', 'Profil', '/uc04']];
 
 function tanggal(nilai: string) {
   return new Date(nilai).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
 }
 
-export default function HalamanPetugas() {
+function HalamanPetugas() {
+  const params = useSearchParams();
   const [akses, setAkses] = useState<AksesPetugas | null>(null);
+  const [penyerahan, setPenyerahan] = useState<PenyerahanMenunggu[] | string | null>(null);
   const [data, setData] = useState<DataPetugas | string | null>(null);
   const [dipilih, setDipilih] = useState<Pekerjaan | null>(null);
   const [status, setStatus] = useState('');
@@ -26,7 +32,11 @@ export default function HalamanPetugas() {
   const [hasil, setHasil] = useState<Pekerjaan | null>(null);
   const [proses, setProses] = useState(false);
 
-  const muat = () => ambilDataPetugas().then(setData);
+  const muat = () => Promise.all([
+    ambilDataPetugas().then(setData),
+    // UC-11: Laporan Temuan yang menunggu diserahkan penemu di Pos Drop-off.
+    ambilMenungguPenyerahan().then(setPenyerahan).catch(() => setPenyerahan('Daftar Menunggu Penyerahan belum bisa dimuat.')),
+  ]);
   useEffect(() => {
     cekPetugas().then(async (a) => { setAkses(a); if (a === 'petugas') await muat(); })
       .catch(() => setAkses('gagal'));
@@ -60,7 +70,7 @@ export default function HalamanPetugas() {
     <header className="view-header officer-header">
       {dipilih && <button className="back" aria-label="Kembali" disabled={proses} onClick={() => setDipilih(null)}><img src="/uc16/6dca7.svg" alt="" /></button>}
       <h1>{dipilih ? 'Pembaruan Status' : 'Halaman Petugas'}</h1>
-      {!dipilih && <span className="profile-icon"><img src="/uc16/76c33.svg" alt="Profil" /></span>}
+      {!dipilih && <Link href="/uc04" className="profile-icon !h-8 !w-8" aria-label="Profil"><img className="!h-[18px] !w-[18px]" src="/uc16/76c33.svg" alt="" /></Link>}
     </header>
 
     {akses !== 'petugas' ? <section className="view-content officer-content">
@@ -71,6 +81,8 @@ export default function HalamanPetugas() {
       {akses === 'bukan-petugas' && <p className="uc16-galat" role="alert">Halaman ini khusus untuk Petugas.</p>}
     </section> : !dipilih ? <section className="view-content officer-content">
       <div className="greeting"><h2>Halo, Petugas!</h2><p>Pekerjaan serah terima barang</p></div>
+      {params.get('diterima') && <p className="uc16-berhasil" role="status">Barang {params.get('diterima')} berhasil diterima. Status laporan kini Tersedia.</p>}
+      {params.get('penerimaan') === 'ditolak' && <p className="uc16-galat" role="status">Penerimaan {params.get('nomor') || 'barang'} ditolak. Status laporan tetap Menunggu Penyerahan.</p>}
       {typeof data === 'string' && <p className="uc16-galat" role="alert">{data}</p>}
       {hasil && <>
         <p className="uc16-berhasil" role="status">Status laporan berhasil diperbarui menjadi Selesai.</p>
@@ -87,6 +99,15 @@ export default function HalamanPetugas() {
           <div><strong>{isi.jumlah_terverifikasi}</strong><span>Klaim Terverifikasi</span></div>
         </div>
         <Link href="/uc15" className="uc16-tautan">Verifikasi Klaim (UC-15)</Link>
+        <div className="work-heading"><h2>Menunggu Penyerahan</h2><span>{Array.isArray(penyerahan) ? penyerahan.length : 0} laporan</span></div>
+        {typeof penyerahan === 'string' && <p className="uc16-galat" role="alert">{penyerahan}</p>}
+        {Array.isArray(penyerahan) && penyerahan.map((l) => <article className="work-card" key={l.id}>
+          <div className="work-top"><div><h3>{l.barang_nama}</h3><p>{l.barang_kategori} • {l.lokasi}</p><p>Dilaporkan {tanggal(l.created_at)}</p><p>{l.nomor_laporan}</p></div></div>
+          <div className="work-status"><span className="badge yellow">Menunggu Penyerahan</span><span>{l.pos_drop_off ?? 'Pos Drop-off'}</span></div>
+          {l.menunggu_ganti_pertanyaan && <p className="uc16-galat">Menunggu penemu mengganti Pertanyaan Verifikasi.</p>}
+          <Link className="work-button grid place-items-center text-[13px] no-underline" href={`/uc11/${l.id}`}>Terima Barang</Link>
+        </article>)}
+        {Array.isArray(penyerahan) && !penyerahan.length && <p className="officer-note">Tidak ada barang yang menunggu penyerahan.</p>}
         <div className="work-heading"><h2>Pekerjaan Menunggu</h2><span>{isi.pekerjaan.length} pekerjaan</span></div>
         {isi.pekerjaan.map((p) => <article className="work-card" key={p.id_klaim}>
           <div className="work-top"><div><h3>{p.barang_nama}</h3><p>{p.barang_kategori} • {p.lokasi}</p><p>{tanggal(p.tanggal_penemuan)}</p><p>{p.nomor_laporan}</p></div></div>
@@ -96,6 +117,8 @@ export default function HalamanPetugas() {
         </article>)}
         {!isi.pekerjaan.length && <p className="officer-note">Tidak ada laporan yang menunggu serah terima.</p>}
       </>}
+      {/* UC-17: Petugas keluar melalui menu Keluar di Halaman Petugas. */}
+      <Link href="/uc17?kembali=/uc16" className="uc16-tautan self-start !text-red-600">Keluar dari Akun</Link>
     </section> : <>
       <section className="view-content officer-content status-detail">
         <article className="work-card"><div className="work-top"><div>
@@ -133,4 +156,8 @@ export default function HalamanPetugas() {
       <Link key={label} href={href} className={label === 'Pekerjaan' ? 'active' : ''} aria-current={label === 'Pekerjaan' ? 'page' : undefined}><img src={'/uc16/' + ikon} alt="" /><span>{label}</span></Link>)}
     </nav>
   </main>;
+}
+
+export default function HalamanPetugasPage() {
+  return <Suspense fallback={null}><HalamanPetugas /></Suspense>;
 }

@@ -148,7 +148,8 @@ begin
                        order by pv.urutan)
       from public.pertanyaan_verifikasi pv
       left join public.jawaban_verifikasi jv on jv.id_pertanyaan = pv.id and jv.id_klaim = p_id
-      where pv.id_laporan = v_klaim.id_laporan), '[]'::jsonb),
+      -- Hanya pertanyaan yang berlaku (Aktif dari data lama, atau Tervalidasi oleh UC-11).
+      where pv.id_laporan = v_klaim.id_laporan and pv.status::text in ('Aktif', 'Tervalidasi')), '[]'::jsonb),
     'bukti', coalesce((
       select jsonb_agg(jsonb_build_object('id', b.id, 'jenis', b.jenis, 'nama_berkas', b.nama_berkas, 'path_storage', b.path_storage) order by b.created_at)
       from public.bukti_pendukung b where b.id_klaim = p_id), '[]'::jsonb),
@@ -180,6 +181,7 @@ declare
   v_klaim record;
   v_bukti text[];
   v_sisa integer;
+  v_lain record;
 begin
   if not public.is_petugas() then
     raise exception 'Halaman ini khusus untuk Petugas';
@@ -247,6 +249,20 @@ begin
         'Barang temuanmu "' || v_klaim.barang_nama || '" telah diklaim oleh pemiliknya.',
         null, v_klaim.id_laporan, null);
     end if;
+    -- Barang sudah menjadi milik pengklaim ini: klaim lain yang masih Diajukan untuk barang yang sama
+    -- ditolak dan pengajunya diberi tahu, supaya tidak menunggu tanpa kepastian.
+    for v_lain in
+      update public.klaim set status = 'Ditolak'
+        where id_laporan = v_klaim.id_laporan and status = 'Diajukan' and id <> p_id
+        returning id, nomor_pengajuan_klaim, id_pengaju
+    loop
+      if v_lain.id_pengaju is not null then
+        perform public.buat_notifikasi(v_lain.id_pengaju, 'Hasil Verifikasi Klaim',
+          'Klaim ' || v_lain.nomor_pengajuan_klaim || ' ditolak karena barang "' || v_klaim.barang_nama
+            || '" telah diverifikasi milik pengklaim lain.',
+          null, null, v_lain.id);
+      end if;
+    end loop;
   else
     update public.klaim set status = 'Ditolak' where id = p_id;
     perform public.buat_notifikasi(v_klaim.id_pengaju, 'Hasil Verifikasi Klaim',

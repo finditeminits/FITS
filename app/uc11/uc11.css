@@ -1,0 +1,29 @@
+@reference "../tailwind.css";
+
+.uc11 .view-header img { @apply block size-5; }
+.uc11-info { @apply m-0 text-xs text-[#6b7280]; }
+.uc11-galat { @apply m-0 rounded-lg bg-[#fef2f2] px-3 py-2.5 text-xs text-[#b91c1c]; }
+.uc11-peringatan { @apply m-0 rounded-lg bg-[#fff3d6] px-3 py-2.5 text-xs text-[#92400e]; }
+.uc11-berhasil { @apply m-0 rounded-lg bg-[#dcfce7] px-3 py-2.5 text-xs font-semibold text-[#166534]; }
+.uc11-kartu { @apply flex flex-none flex-col gap-2 rounded-xl border border-solid border-[#dde1e7] bg-white p-3.5; }
+.uc11-kartu h2 { @apply m-0 text-[15px] text-[#073a75]; }
+.uc11-kartu h3 { @apply m-0 text-[13px]; }
+.uc11-foto { @apply aspect-[4/3] w-full rounded-lg bg-[#f1f2f4] object-cover; }
+.uc11-baris { @apply flex justify-between gap-3 text-xs; }
+.uc11-baris span { @apply text-[#6b7280]; }
+.uc11-baris strong { @apply text-right; }
+.uc11-label { @apply flex flex-col gap-1.5 text-[13px] font-semibold; }
+.uc11-pilih { @apply h-10 rounded-lg border border-solid border-[#dde1e7] bg-white px-2.5 text-[13px] font-normal; }
+.uc11 textarea, .uc11 input:not([type]) { @apply !rounded-lg !border !border-solid !border-[#dde1e7] !px-2.5 !py-2 !text-[13px] font-normal; }
+.uc11 input:not([type]) { @apply !h-10; }
+.uc11-pertanyaan { @apply flex flex-col gap-1 border-t border-solid border-[#eef0f3] pt-2.5 text-xs; }
+.uc11-pertanyaan .rahasia { @apply text-[#073a75]; }
+.uc11-lencana { @apply w-fit rounded-full px-2 py-0.5 text-[10px] font-bold; }
+.uc11-lencana.draf { @apply bg-[#edf3fa] text-[#073a75]; }
+.uc11-lencana.diganti { @apply bg-[#fff3d6] text-[#92400e]; }
+.uc11-lencana.tervalidasi { @apply bg-[#dcfce7] text-[#166534]; }
+.uc11-tombol { @apply grid min-h-11 cursor-pointer place-items-center rounded-lg border-0 bg-[#ffcc29] text-sm font-bold text-[#1f2937] no-underline disabled:cursor-not-allowed disabled:bg-[#e1e4e9] disabled:text-[#6b7280]; }
+.uc11-tombol-garis { @apply grid min-h-11 cursor-pointer place-items-center rounded-lg border border-solid border-[#073a75] bg-white text-sm font-bold text-[#073a75] no-underline disabled:opacity-50; }
+.uc11-tombol-bahaya { @apply grid min-h-11 cursor-pointer place-items-center rounded-lg border border-solid border-[#dc2626] bg-white text-sm font-bold text-[#dc2626] disabled:opacity-50; }
+.uc11-tombol-kecil { @apply h-8 w-fit cursor-pointer rounded-md border border-solid border-[#d97706] bg-white px-2.5 text-[11px] font-bold text-[#b45309] disabled:opacity-50; }
+.uc11-aksi { @apply flex flex-col gap-2.5; }

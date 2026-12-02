@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import { bisaDiterima, periksaCatatanIsi } from './repository';
+import type { DataPenerimaan, StatusPertanyaan } from './types';
+
+function laporan(status: string, pertanyaan: StatusPertanyaan[]): DataPenerimaan {
+  return {
+    id: 'l1', nomor_laporan: 'LT-1', barang_nama: 'Dompet', barang_kategori: 'Dompet/KTP', deskripsi: '', lokasi: 'DSI',
+    tanggal_penemuan: '2026-12-01', foto_barang: null, status_laporan: status, created_at: '2026-12-01T00:00:00Z',
+    batas_penyerahan: null, id_pos_drop_off: 'p1', pos_drop_off: 'Pos SKK', penemu_nama: 'Nina', daftar_pos: [],
+    pertanyaan: pertanyaan.map((s, i) => ({ id: 'q' + i, urutan: i + 1, teks: 'T', jawaban_rahasia: 'J', status: s })),
+  };
+}
+
+describe('UC-11 Menerima Penyerahan Barang Temuan', () => {
+  it('Terima Barang hanya untuk dua pertanyaan Draf pada laporan Menunggu Penyerahan', () => {
+    expect(bisaDiterima(laporan('Menunggu Penyerahan', ['Draf', 'Draf']))).toBe(true);
+    expect(bisaDiterima(laporan('Menunggu Penyerahan', ['Draf', 'Diganti']))).toBe(false);
+    expect(bisaDiterima(laporan('Menunggu Penyerahan', ['Draf']))).toBe(false);
+    expect(bisaDiterima(laporan('Tersedia', ['Tervalidasi', 'Tervalidasi']))).toBe(false);
+  });
+
+  it('catatan isi Barang wajib', () => {
+    expect(periksaCatatanIsi('  ')).toMatch(/catatan isi/);
+    expect(periksaCatatanIsi('Dompet berisi KTM')).toBeNull();
+  });
+});
