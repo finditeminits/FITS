@@ -7,7 +7,7 @@ import { alamatFoto, ambilLaporanSaya, tanggal, warnaStatus } from './repository
 import type { Hasil, JenisLaporan, LaporanSaya } from './types';
 
 const JENIS: (JenisLaporan | 'Semua')[] = ['Semua', 'Kehilangan', 'Temuan'];
-const NAV = [['c9713.svg', 'Beranda', '/'], ['d872e.svg', 'Laporan', '/uc08'], ['bf7bc.svg', 'Temuan', '/uc12'], ['5c528.svg', 'Profil', '/uc02']];
+const NAV = [['c9713.svg', 'Beranda', '/'], ['d872e.svg', 'Laporan', '/uc08'], ['bf7bc.svg', 'Temuan', '/uc12'], ['5c528.svg', 'Profil', '/uc04']];
 
 export default function LaporanSayaPage() {
   const [jenis, setJenis] = useState<JenisLaporan | 'Semua'>('Semua');
@@ -24,13 +24,17 @@ export default function LaporanSayaPage() {
   }, []);
 
   useEffect(() => {
+    // Saringan bisa diganti sebelum hasil sebelumnya tiba; hasil yang terlambat diabaikan.
+    let aktif = true;
     setHasil(null);
     ambilLaporanSaya(status === 'Semua' ? null : status, jenis === 'Semua' ? null : jenis).then(async (h) => {
+      if (!aktif) return;
       setHasil(h);
       if (h.status !== 'ok') return;
       const pasangan = await Promise.all(h.data.map(async (l) => [l.id, await alamatFoto(l.jenis, l.foto_barang)] as const));
-      setFoto(Object.fromEntries(pasangan.filter(([, url]) => url)) as Record<string, string>);
+      if (aktif) setFoto(Object.fromEntries(pasangan.filter(([, url]) => url)) as Record<string, string>);
     });
+    return () => { aktif = false; };
   }, [jenis, status]);
 
   const daftar = hasil?.status === 'ok' ? hasil.data : [];
@@ -40,7 +44,7 @@ export default function LaporanSayaPage() {
     <section className="view-content">
       {hasil?.status === 'belum-masuk' ? <div className="flex flex-col items-center gap-2.5 py-6 text-center text-[13px] text-gray-500 [&_img]:w-24">
         <p>Masuk terlebih dahulu untuk melihat laporanmu.</p>
-        <Link href="/uc02" className="inline-grid min-h-9 place-items-center rounded-lg bg-[#ffcc29] px-3.5 text-[13px] font-bold text-gray-800 no-underline">Masuk</Link>
+        <Link href="/uc02?next=/uc08" className="inline-grid min-h-9 place-items-center rounded-lg bg-[#ffcc29] px-3.5 text-[13px] font-bold text-gray-800 no-underline">Masuk</Link>
       </div> : <>
         <div className="filter-group"><span>Jenis laporan</span><div className="pills">
           {JENIS.map((x) => <button key={x} className={jenis === x ? 'chosen' : ''} onClick={() => setJenis(x)}>{x}</button>)}

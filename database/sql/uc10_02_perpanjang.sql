@@ -30,9 +30,13 @@ alter table public.laporan_kehilangan
   default ((now() at time zone 'Asia/Jakarta')::date + 30);
 alter table public.laporan_kehilangan
   add column if not exists terakhir_diperpanjang timestamptz;
-update public.laporan_kehilangan
-  set tanggal_kadaluarsa = (created_at at time zone 'Asia/Jakarta')::date + 30
-  where tanggal_kadaluarsa is null;
+-- Saat kolom ditambahkan, default now() mengisi laporan lama dengan tanggal hari itu + 30,
+-- bukan tanggal pembuatan + 30. Laporan yang belum pernah diperpanjang dikembalikan ke
+-- tanggal pembuatan + 30. Aman dijalankan ulang; laporan yang sudah diperpanjang tidak diubah.
+update public.laporan_kehilangan k
+  set tanggal_kadaluarsa = (k.created_at at time zone 'Asia/Jakarta')::date + 30
+  where (to_jsonb(k) ->> 'terakhir_diperpanjang') is null
+    and k.tanggal_kadaluarsa is distinct from (k.created_at at time zone 'Asia/Jakarta')::date + 30;
 create index if not exists laporan_kehilangan_kadaluarsa_idx on public.laporan_kehilangan (tanggal_kadaluarsa);
 
 -- Status Kadaluarsa menjadi status yang sah untuk laporan kehilangan (uc05 hanya Aktif/Batal).
@@ -132,11 +136,12 @@ grant execute on function public.perpanjang_laporan_uc10(uuid, integer, text) to
 revoke all on function public.tandai_kadaluarsa_uc10() from public, anon;
 grant execute on function public.tandai_kadaluarsa_uc10() to authenticated;
 
--- Pemicu terjadwal: setiap jam. Dilewati kalau ekstensi pg_cron belum diaktifkan.
+-- Pemicu terjadwal: setiap jam pada menit ke-5, sama dengan integrasi_jadwal_uc09_uc10.sql
+-- (UC-09 berjalan pada menit ke-0). Dilewati kalau ekstensi pg_cron belum diaktifkan.
 do $$
 begin
   if to_regnamespace('cron') is not null then
-    perform cron.schedule('fits_uc10_tandai_kadaluarsa', '0 * * * *', 'select public.tandai_kadaluarsa_uc10()');
+    perform cron.schedule('fits_uc10_tandai_kadaluarsa', '5 * * * *', 'select public.tandai_kadaluarsa_uc10()');
   else
     raise notice 'pg_cron belum aktif: jadwal penandaan kadaluarsa UC-10 dilewati.';
   end if;

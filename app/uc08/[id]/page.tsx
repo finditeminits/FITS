@@ -30,7 +30,7 @@ function Detail() {
     <header className="view-header"><Link href="/uc08" aria-label="Kembali ke Laporan Saya"><img src="/uc08/5ce6a.svg" alt="" /></Link><h1>Detail Laporan</h1></header>
     <section className="view-content report-detail">
       {!hasil && <p className="no-results">Memuat detail laporan...</p>}
-      {hasil?.status === 'belum-masuk' && <div className="flex flex-col items-center gap-2.5 py-6 text-center text-[13px] text-gray-500 [&_img]:w-24"><p>Masuk terlebih dahulu.</p><Link href="/uc02" className="inline-grid min-h-9 place-items-center rounded-lg bg-[#ffcc29] px-3.5 text-[13px] font-bold text-gray-800 no-underline">Masuk</Link></div>}
+      {hasil?.status === 'belum-masuk' && <div className="flex flex-col items-center gap-2.5 py-6 text-center text-[13px] text-gray-500 [&_img]:w-24"><p>Masuk terlebih dahulu.</p><Link href={`/uc02?next=${encodeURIComponent(`/uc08/${id}?jenis=${jenis}`)}`} className="inline-grid min-h-9 place-items-center rounded-lg bg-[#ffcc29] px-3.5 text-[13px] font-bold text-gray-800 no-underline">Masuk</Link></div>}
       {hasil?.status === 'galat' && <p className="no-results !text-red-700" role="alert">{hasil.pesan}</p>}
       {hasil?.status === 'ok' && !laporan && <p className="no-results">Laporan tidak ditemukan di Laporan Saya.</p>}
       {laporan && <>
@@ -63,6 +63,11 @@ function Detail() {
           {laporan.jenis === 'Kehilangan' && <div className="detail-number"><span>Aktif sampai</span><strong>{tanggal(laporan.tanggal_kadaluarsa)}</strong></div>}
         </article>
 
+        {laporan.jenis === 'Temuan' && laporan.perlu_ganti_pertanyaan && <article className="flex items-start gap-2.5 rounded-xl border border-[#f5d28b] bg-[#fff3d6] p-3 [&_img]:h-5 [&_img]:w-5 [&_div]:flex [&_div]:flex-col [&_div]:items-start [&_div]:gap-1.5 [&_strong]:text-[13px] [&_span]:text-[11px] [&_span]:text-gray-600">
+          <img src="/uc08/jam-peringatan.svg" alt="" />
+          <div><strong>Pertanyaan Verifikasi Perlu Diganti</strong><span>Petugas Pos Drop-off menilai ada pertanyaan yang tidak layak. Ganti pertanyaan tersebut agar barang bisa diterima.</span>
+            <Link href={`/uc11/pertanyaan/${laporan.id}`} className="inline-grid min-h-9 place-items-center rounded-lg bg-[#ffcc29] px-3.5 text-[13px] font-bold text-gray-800 no-underline">Ganti Pertanyaan</Link></div>
+        </article>}
         {laporan.jenis === 'Temuan' && laporan.status_laporan === 'Menunggu Penyerahan' && <article className="handover-notice">
           <img src="/uc08/1d73d.svg" alt="" />
           <div><strong>Antar barang ke pos sebelum batas waktu</strong><span>{laporan.pos_drop_off ?? 'Pos Drop-off'}</span>
