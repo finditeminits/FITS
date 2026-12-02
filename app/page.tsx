@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { SapaanBeranda } from './komponen/sapaan-beranda';
+import { LoncengNotifikasi } from './uc09/LoncengNotifikasi';
 import './home.css';
 
 const recentFinds = [
@@ -12,7 +13,7 @@ const navigation = [
   { label: 'Beranda', href: '/', icon: '/icons/c9713.svg', active: true },
   { label: 'Laporan', href: '/uc08', icon: '/icons/d872e.svg' },
   { label: 'Temuan', href: '/uc12', icon: '/icons/bf7bc.svg' },
-  { label: 'Profil', href: '/uc02', icon: '/icons/5c528.svg' },
+  { label: 'Profil', href: '/uc04', icon: '/icons/5c528.svg' },
 ];
 
 export default function Home() {
@@ -20,8 +21,8 @@ export default function Home() {
     <header className="home-header">
       <Link className="home-brand" href="/" aria-label="FITS Beranda">FITS</Link>
       <div className="home-tools">
-        <Link href="/uc09" aria-label="Notifikasi" className="home-icon-button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg></Link>
-        <Link href="/uc02" aria-label="Profil" className="home-profile"><img src="/icons/5c528.svg" alt="" /></Link>
+        <LoncengNotifikasi />
+        <Link href="/uc04" aria-label="Profil" className="home-profile"><img src="/icons/5c528.svg" alt="" /></Link>
       </div>
     </header>
 
