@@ -5,14 +5,27 @@ import { supabase } from '../supabase';
 import type { GalatIsian, HasilDaftar, IsianDaftar } from './types';
 
 export const PANJANG_MINIMAL_SANDI = 8;
-// Email ITS: berdomain its.ac.id, termasuk subdomainnya seperti student.its.ac.id (FR-01, UC-01/02/03).
-// Pola yang sama dipakai trigger buat_profil_uc01 di database/sql/uc01_daftar_akun.sql.
-const POLA_EMAIL_ITS = /^[^@\s]+@([a-z0-9-]+\.)*its\.ac\.id$/i;
-export const PESAN_EMAIL_ITS = 'FITS hanya menerima email ITS (berdomain its.ac.id, misalnya @student.its.ac.id).';
+// Email ITS (FR-01, UC-01/02/03): mahasiswa memakai NRP@student.its.ac.id, akun Petugas memakai @its.ac.id.
+// Aturan yang sama dipakai trigger buat_profil_uc01 di database/sql/uc01_daftar_akun.sql.
+const DOMAIN_MAHASISWA = 'student.its.ac.id';
+const POLA_EMAIL_ITS = /^[^@\s]+@(student\.its\.ac\.id|its\.ac\.id)$/i;
+export const PESAN_EMAIL_ITS = 'Gunakan email ITS: NRP@student.its.ac.id (mahasiswa) atau @its.ac.id (Petugas).';
+export const PESAN_EMAIL_MAHASISWA = 'Pendaftaran khusus mahasiswa. Gunakan email NRP@student.its.ac.id sesuai NRP yang diisi.';
 const POLA_NRP = /^[0-9]{10}$/;
 
+// Dipakai Halaman Login dan Lupa Kata Sandi: email mahasiswa atau Petugas.
 export function isEmailITS(email: string): boolean {
   return POLA_EMAIL_ITS.test(email.trim());
+}
+
+// Email mahasiswa ITS dibuat dari NRP, misalnya 5026241198@student.its.ac.id.
+export function emailDariNRP(nrp: string): string {
+  return `${nrp.trim()}@${DOMAIN_MAHASISWA}`;
+}
+
+// UC-01: email harus NRP@student.its.ac.id dengan NRP yang sama persis.
+export function isEmailMahasiswa(email: string, nrp: string): boolean {
+  return POLA_NRP.test(nrp.trim()) && email.trim().toLowerCase() === emailDariNRP(nrp);
 }
 
 export function isKataSandiValid(kataSandi: string, ulangan: string): boolean {
@@ -29,8 +42,11 @@ export function periksaIsian(isian: IsianDaftar): GalatIsian {
   if (!isian.ulangan) galat.ulangan = 'Ulangi kata sandi wajib diisi.';
   if (Object.keys(galat).length) return galat;
 
-  if (!POLA_NRP.test(isian.nrp.trim())) galat.nrp = 'NRP harus 10 digit angka.';
+  const nrpValid = POLA_NRP.test(isian.nrp.trim());
+  if (!nrpValid) galat.nrp = 'NRP harus 10 digit angka.';
+  // Alternate 1: email bukan email mahasiswa ITS, atau tidak sesuai NRP.
   if (!isEmailITS(isian.email)) galat.email = PESAN_EMAIL_ITS;
+  else if (nrpValid && !isEmailMahasiswa(isian.email, isian.nrp)) galat.email = PESAN_EMAIL_MAHASISWA;
   if (!isKataSandiValid(isian.kataSandi, isian.ulangan)) {
     if (isian.kataSandi.length < PANJANG_MINIMAL_SANDI) {
       galat.kataSandi = `Kata sandi belum memenuhi ketentuan panjang minimal (${PANJANG_MINIMAL_SANDI} karakter).`;
@@ -42,8 +58,9 @@ export function periksaIsian(isian: IsianDaftar): GalatIsian {
 
 // Tautan verifikasi di email mengarah ke halaman ini.
 function alamatVerifikasi(): string {
-  // Pertahankan alamat callback yang terdaftar di Supabase Auth.
-  return `${window.location.origin}/uc01/terverifikasi`;
+  // Alamat ini harus terdaftar di Supabase Auth > URL Configuration > Redirect URLs.
+  // Alamat lama /uc01/terverifikasi tetap dialihkan ke sini oleh next.config.mjs.
+  return `${window.location.origin}/daftar/terverifikasi`;
 }
 
 // isTerpakai(nrp) -> daftar() -> terbitkanTautanVerifikasi() -> kirimKeEmail() (dikerjakan Supabase Auth)

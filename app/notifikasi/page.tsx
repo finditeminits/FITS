@@ -85,6 +85,6 @@ export default function HalamanNotifikasi() {
         <IzinPush />
       </>}
     </section>
-    <NavBawah aktif="Beranda" />
+    <NavBawah />
   </main>;
 }

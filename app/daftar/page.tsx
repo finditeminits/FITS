@@ -6,14 +6,14 @@
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { daftarAkun, periksaIsian } from './repository';
+import { daftarAkun, emailDariNRP, periksaIsian } from './repository';
 import type { GalatIsian, IsianDaftar, NamaIsian } from './types';
 
 const KOSONG: IsianDaftar = { nama: '', nrp: '', email: '', kataSandi: '', ulangan: '' };
 const KOLOM: { nama: NamaIsian; label: string; jenis: string; petunjuk: string; auto: string }[] = [
   { nama: 'nama', label: 'Nama', jenis: 'text', petunjuk: 'Masukkan nama lengkap', auto: 'name' },
   { nama: 'nrp', label: 'NRP', jenis: 'text', petunjuk: 'Masukkan NRP (10 digit)', auto: 'off' },
-  { nama: 'email', label: 'Email ITS', jenis: 'email', petunjuk: 'nama@student.its.ac.id', auto: 'email' },
+  { nama: 'email', label: 'Email ITS', jenis: 'email', petunjuk: '5026xxxxxx@student.its.ac.id', auto: 'email' },
 ];
 
 export default function DaftarAkun() {
@@ -24,7 +24,17 @@ export default function DaftarAkun() {
   const [proses, setProses] = useState(false);
   const [lihatSandi, setLihatSandi] = useState(false);
 
-  const ubah = (nama: NamaIsian, nilai: string) => setIsian({ ...isian, [nama]: nilai });
+  // Email mahasiswa ITS dibuat dari NRP. Selama email belum diubah sendiri, email ikut terisi dari NRP.
+  const [emailDiubah, setEmailDiubah] = useState(false);
+
+  function ubah(nama: NamaIsian, nilai: string) {
+    if (nama === 'email') setEmailDiubah(nilai.trim() !== '');
+    if (nama === 'nrp' && !emailDiubah) {
+      setIsian({ ...isian, nrp: nilai, email: nilai.trim() ? emailDariNRP(nilai) : '' });
+      return;
+    }
+    setIsian({ ...isian, [nama]: nilai });
+  }
 
   async function kirim(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
