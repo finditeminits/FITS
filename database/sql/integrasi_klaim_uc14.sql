@@ -70,14 +70,15 @@ begin
   if not found then raise exception 'Laporan Temuan tidak ditemukan'; end if;
   if v_laporan.id_pembuat = (select auth.uid()) then raise exception 'Tidak dapat mengklaim laporan sendiri'; end if;
   if exists (select 1 from public.klaim where id_laporan = p_id_laporan and id_pengaju = (select auth.uid()) and status = 'Diajukan') then raise exception 'Klaim sudah diajukan'; end if;
-  if (select count(*) from public.pertanyaan_verifikasi where id_laporan = p_id_laporan and status = 'Aktif') <> 2 then raise exception 'Pertanyaan verifikasi belum tersedia'; end if;
+  -- Pertanyaan yang berlaku: Aktif (data lama) atau Tervalidasi oleh Petugas saat penerimaan barang (UC-11).
+  if (select count(*) from public.pertanyaan_verifikasi where id_laporan = p_id_laporan and status::text in ('Aktif', 'Tervalidasi')) <> 2 then raise exception 'Pertanyaan verifikasi belum tersedia'; end if;
 
   if v_laporan.status_laporan not in ('Tersedia', 'Menunggu Verifikasi') then raise exception 'tidak-dapat-diklaim'; end if;
 
   -- Jawaban disimpan apa adanya, tidak dinilai benar-salahnya (FR-21). Yang diperiksa hanya kelengkapannya.
   if jsonb_typeof(v_jawaban) <> 'object' or exists (
     select 1 from public.pertanyaan_verifikasi p
-    where p.id_laporan = p_id_laporan and p.status = 'Aktif'
+    where p.id_laporan = p_id_laporan and p.status::text in ('Aktif', 'Tervalidasi')
       and coalesce(btrim(v_jawaban ->> p.id::text), '') = ''
   ) then
     raise exception 'Jawaban Verifikasi belum lengkap';
@@ -108,7 +109,7 @@ begin
   insert into public.jawaban_verifikasi (id_klaim, id_pertanyaan, isi_jawaban)
     select v_id_klaim, p.id, v_jawaban ->> p.id::text
     from public.pertanyaan_verifikasi p
-    where p.id_laporan = p_id_laporan and p.status = 'Aktif';
+    where p.id_laporan = p_id_laporan and p.status::text in ('Aktif', 'Tervalidasi');
 
   insert into public.bukti_pendukung (id_klaim, jenis, nama_berkas, tipe_berkas, path_storage)
     select v_id_klaim, (b ->> 'jenis')::public.jenis_bukti, b ->> 'namaBerkas', b ->> 'tipeBerkas', b ->> 'pathStorage'
