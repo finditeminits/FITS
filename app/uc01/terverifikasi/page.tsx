@@ -45,8 +45,8 @@ export default function Terverifikasi() {
         <span className="grid h-16 w-16 place-items-center rounded-full bg-[#edf3fa] [&_img]:h-[30px] [&_img]:w-[30px]"><img src="/uc01/info-navy.svg" alt="" /></span>
         <h2>Tautan Tidak Berlaku</h2>
         <p>{keadaan.pesan}</p>
-        <p>Daftar ulang atau minta tautan verifikasi baru dari Halaman Daftar.</p>
-        <Link className="grid h-12 cursor-pointer place-items-center rounded-lg border-0 bg-[#ffcc29] text-sm font-bold text-gray-800 no-underline disabled:cursor-wait disabled:bg-[#e1e4e9] disabled:text-gray-500 mt-3 w-full" href="/uc01">Ke Halaman Daftar</Link>
+        <p>Masuk dari Halaman Login. Kalau akun belum aktif, tekan Kirim Ulang Tautan Verifikasi di sana.</p>
+        <Link className="grid h-12 cursor-pointer place-items-center rounded-lg border-0 bg-[#ffcc29] text-sm font-bold text-gray-800 no-underline mt-3 w-full" href="/uc02">Ke Halaman Login</Link>
       </>}
     </section>
   </main>;

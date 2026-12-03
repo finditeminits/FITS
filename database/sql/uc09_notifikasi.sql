@@ -37,9 +37,13 @@ end $$;
 alter table public.laporan_kehilangan
   add column if not exists tanggal_kadaluarsa date
   default ((now() at time zone 'Asia/Jakarta')::date + 30);
-update public.laporan_kehilangan
-  set tanggal_kadaluarsa = (created_at at time zone 'Asia/Jakarta')::date + 30
-  where tanggal_kadaluarsa is null;
+-- Saat kolom ditambahkan, default now() mengisi laporan lama dengan tanggal hari itu + 30,
+-- bukan tanggal pembuatan + 30. Laporan yang belum pernah diperpanjang dikembalikan ke
+-- tanggal pembuatan + 30. Aman dijalankan ulang; laporan yang sudah diperpanjang tidak diubah.
+update public.laporan_kehilangan k
+  set tanggal_kadaluarsa = (k.created_at at time zone 'Asia/Jakarta')::date + 30
+  where (to_jsonb(k) ->> 'terakhir_diperpanjang') is null
+    and k.tanggal_kadaluarsa is distinct from (k.created_at at time zone 'Asia/Jakarta')::date + 30;
 
 -- Dipakai use case lain (UC-15, UC-16, ...) untuk membuat notifikasi. Tidak bisa dipanggil langsung dari aplikasi.
 create or replace function public.buat_notifikasi(
@@ -73,6 +77,27 @@ begin
     set sudah_dibaca = true, dibaca_pada = coalesce(dibaca_pada, now())
     where id = p_id and id_penerima = (select auth.uid());
   return found;
+end;
+$$;
+
+-- Notifikasi klaim membawa id_klaim; halaman tujuannya Status Klaim (/uc13/{nomor}).
+-- Hanya pengaju klaim yang bisa membaca nomornya. Null kalau bukan miliknya.
+create or replace function public.ambil_nomor_klaim_uc09(p_id_klaim uuid)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_nomor text;
+begin
+  if to_regclass('public.klaim') is null then
+    return null;
+  end if;
+  execute 'select nomor_pengajuan_klaim from public.klaim where id = $1 and id_pengaju = $2'
+    into v_nomor using p_id_klaim, (select auth.uid());
+  return v_nomor;
 end;
 $$;
 
@@ -113,6 +138,8 @@ $$;
 revoke all on function public.buat_notifikasi(uuid, text, text, uuid, uuid, uuid) from public, anon, authenticated;
 revoke all on function public.tandai_dibaca_uc09(uuid) from public, anon;
 grant execute on function public.tandai_dibaca_uc09(uuid) to authenticated;
+revoke all on function public.ambil_nomor_klaim_uc09(uuid) from public, anon;
+grant execute on function public.ambil_nomor_klaim_uc09(uuid) to authenticated;
 revoke all on function public.kirim_peringatan_kadaluarsa_uc09() from public, anon;
 grant execute on function public.kirim_peringatan_kadaluarsa_uc09() to authenticated;
 

@@ -29,7 +29,8 @@ export default function BarangSerupa({ nama, kategori, lokasi, asal, onLanjut, o
         p_asal: asal, p_nama: nama, p_kategori: kategori, p_lokasi: JSON.parse(lokasiKey),
       });
       if (!aktif) return;
-      if (error) { setPesan('Pencarian belum berhasil. Coba lagi.'); return; }
+      // Pencarian yang gagal tidak boleh menahan pelaporan: pengguna tetap bisa melanjutkan.
+      if (error) { setPesan('Pencarian barang serupa belum berhasil. Kamu tetap bisa melanjutkan pelaporan.'); setSiap(true); return; }
       const ditemukan: Hasil[] = data || [];
       setHasil(ditemukan);
       setPesan(ditemukan.length ? '' : 'Belum ada barang serupa yang ditemukan.');

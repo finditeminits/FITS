@@ -6,7 +6,6 @@
 begin;
 
 -- Profil akun FITS, satu baris per akun Supabase Auth.
--- Definisi tabel ini sama persis dengan yang ada di uc15_02 dan uc16_02.
 do $$
 begin
   if to_regclass('public.profil') is null then
@@ -26,7 +25,8 @@ begin
 end $$;
 
 -- Saat akun baru dibuat dari form UC-01, profil ikut dibuat dari data pendaftaran.
--- Validasi di sisi database: NRP 10 digit dan email ITS. Kalau gagal, pendaftaran dibatalkan.
+-- Validasi di sisi database: NRP 10 digit dan email berdomain its.ac.id (termasuk subdomain
+-- seperti student.its.ac.id). Kalau gagal, pendaftaran dibatalkan.
 create or replace function public.buat_profil_uc01()
 returns trigger
 language plpgsql
@@ -47,9 +47,14 @@ begin
   if v_nrp !~ '^[0-9]{10}$' then
     raise exception 'NRP harus 10 digit angka.';
   end if;
-  if new.email !~* '^[^@[:space:]]+@(its\.ac\.id|mhs\.its\.ac\.id)$' then
+  if new.email !~* '^[^@[:space:]]+@([a-z0-9-]+\.)*its\.ac\.id$' then
     raise exception 'Gunakan alamat email ITS.';
   end if;
+  -- NRP yang tertahan akun lain yang tidak pernah diverifikasi lebih dari 24 jam dilepas.
+  delete from public.profil p
+    using auth.users u
+    where p.nrp = v_nrp and u.id = p.id and u.id <> new.id
+      and u.email_confirmed_at is null and u.created_at < now() - interval '24 hours';
   insert into public.profil (id, nama, nrp) values (new.id, v_nama, v_nrp);
   return new;
 end;
@@ -61,6 +66,7 @@ create trigger buat_profil_uc01
   for each row execute function public.buat_profil_uc01();
 
 -- Dipanggil halaman /uc01 sebelum signUp: apakah NRP sudah dipakai akun lain?
+-- Akun yang tidak diverifikasi lebih dari 24 jam tidak lagi menahan NRP-nya.
 create or replace function public.nrp_terpakai_uc01(p_nrp text)
 returns boolean
 language sql
@@ -68,7 +74,12 @@ stable
 security definer
 set search_path = ''
 as $$
-  select exists (select 1 from public.profil where nrp = trim(p_nrp));
+  select exists (
+    select 1 from public.profil p
+    join auth.users u on u.id = p.id
+    where p.nrp = trim(p_nrp)
+      and (u.email_confirmed_at is not null or u.created_at >= now() - interval '24 hours')
+  );
 $$;
 
 revoke all on function public.buat_profil_uc01() from public, anon, authenticated;

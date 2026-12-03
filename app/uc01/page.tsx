@@ -1,24 +1,26 @@
 'use client';
 
-// UC-01 Daftar ke Akun FITS: Halaman Daftar (insert page).
+// UC-01 Daftar ke Akun FITS: Halaman Register (insert page).
+// Setelah berhasil, Sistem menampilkan Halaman Login beserta pesan agar Pengguna memeriksa email.
+// Tombol Kirim Ulang Tautan Verifikasi berada di Halaman Login (alternate 5).
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { daftarAkun, kirimUlangTautan, periksaIsian } from './repository';
+import { useRouter } from 'next/navigation';
+import { daftarAkun, periksaIsian } from './repository';
 import type { GalatIsian, IsianDaftar, NamaIsian } from './types';
 
 const KOSONG: IsianDaftar = { nama: '', nrp: '', email: '', kataSandi: '', ulangan: '' };
 const KOLOM: { nama: NamaIsian; label: string; jenis: string; petunjuk: string; auto: string }[] = [
   { nama: 'nama', label: 'Nama', jenis: 'text', petunjuk: 'Masukkan nama lengkap', auto: 'name' },
   { nama: 'nrp', label: 'NRP', jenis: 'text', petunjuk: 'Masukkan NRP (10 digit)', auto: 'off' },
-  { nama: 'email', label: 'Email ITS', jenis: 'email', petunjuk: 'nama@its.ac.id', auto: 'email' },
+  { nama: 'email', label: 'Email ITS', jenis: 'email', petunjuk: 'nama@student.its.ac.id', auto: 'email' },
 ];
 
 export default function DaftarAkun() {
+  const router = useRouter();
   const [isian, setIsian] = useState<IsianDaftar>(KOSONG);
   const [galat, setGalat] = useState<GalatIsian>({});
   const [pesan, setPesan] = useState('');
-  const [terdaftar, setTerdaftar] = useState('');
-  const [kirimUlang, setKirimUlang] = useState('');
   const [proses, setProses] = useState(false);
   const [lihatSandi, setLihatSandi] = useState(false);
 
@@ -27,28 +29,21 @@ export default function DaftarAkun() {
   async function kirim(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (proses) return;
-    setPesan(''); setKirimUlang('');
+    setPesan('');
     const galatIsian = periksaIsian(isian);
     setGalat(galatIsian);
     if (Object.keys(galatIsian).length) return;
 
     setProses(true);
     const hasil = await daftarAkun(isian);
-    setProses(false);
     if (hasil.status === 'berhasil') {
-      setTerdaftar(hasil.email);
-      setIsian(KOSONG);
+      // Akun berstatus Menunggu Verifikasi; Halaman Login menampilkan pesan dan tombol Kirim Ulang.
+      router.replace(`/uc02?daftar=1&email=${encodeURIComponent(hasil.email)}`);
       return;
     }
+    setProses(false);
     setGalat(hasil.galat ?? {});
     setPesan(hasil.pesan);
-  }
-
-  async function ulangi() {
-    setProses(true);
-    const galatKirim = await kirimUlangTautan(terdaftar);
-    setProses(false);
-    setKirimUlang(galatKirim ?? 'Tautan verifikasi terbaru telah dikirim. Gunakan tautan terbaru; tautan sebelumnya tidak berlaku.');
   }
 
   return <main className="view-phone uc01">
@@ -63,16 +58,7 @@ export default function DaftarAkun() {
         <p>Daftar menggunakan identitas dan email ITS untuk mulai menggunakan FITS.</p>
       </div>
 
-      {terdaftar ? <>
-        <div className="rounded-xl border border-[#c9d8ec] bg-[#edf3fa] p-3 text-xs leading-[18px] [&_p]:mt-1.5 [&_p]:mb-0" role="status">
-          <div className="flex items-center gap-2 text-[#073a75] [&_img]:h-5 [&_img]:w-5"><img src="/uc01/email.svg" alt="" /><strong>Pendaftaran Berhasil</strong></div>
-          <p>Akun FITS berhasil dibuat. Periksa email <b>{terdaftar}</b> dan tekan tautan verifikasi untuk mengaktifkan akun.</p>
-          <p><b>Status Akun: Menunggu Verifikasi</b></p>
-        </div>
-        {kirimUlang && <p className="m-0 text-xs text-gray-600" role="status">{kirimUlang}</p>}
-        <button type="button" className="h-11 cursor-pointer rounded-lg border border-[#073a75] bg-white font-bold text-[#073a75]" onClick={ulangi} disabled={proses}>Kirim Ulang Tautan Verifikasi</button>
-        <Link className="grid h-12 cursor-pointer place-items-center rounded-lg border-0 bg-[#ffcc29] text-sm font-bold text-gray-800 no-underline disabled:cursor-wait disabled:bg-[#e1e4e9] disabled:text-gray-500" href="/uc02">Ke Halaman Login</Link>
-      </> : <form className="flex !flex-none flex-col gap-3 rounded-xl border border-[#dde1e7] bg-white p-5 [&_label]:flex [&_label]:flex-col [&_label]:gap-1.5 [&_label]:text-[13px] [&_label]:font-semibold [&_input]:box-border [&_input]:!h-11 [&_input]:w-full [&_input]:!rounded-lg [&_input]:border [&_input]:!border-[#dde1e7] [&_input]:!bg-white [&_input]:px-3 [&_input]:!text-sm [&_small]:text-[11px] [&_small]:font-medium [&_small]:text-red-600" onSubmit={kirim} noValidate>
+      <form className="flex !flex-none flex-col gap-3 rounded-xl border border-[#dde1e7] bg-white p-5 [&_label]:flex [&_label]:flex-col [&_label]:gap-1.5 [&_label]:text-[13px] [&_label]:font-semibold [&_input]:box-border [&_input]:!h-11 [&_input]:w-full [&_input]:!rounded-lg [&_input]:border [&_input]:!border-[#dde1e7] [&_input]:!bg-white [&_input]:px-3 [&_input]:!text-sm [&_small]:text-[11px] [&_small]:font-medium [&_small]:text-red-600" onSubmit={kirim} noValidate>
         {pesan && <p className="m-0 rounded-lg bg-red-50 px-3 py-2.5 text-xs text-red-700" role="alert">{pesan}</p>}
         {KOLOM.map((k) => <label key={k.nama} className={galat[k.nama] ? '[&_input]:!border-red-600 [&_input]:!bg-red-50' : ''}>
           <span>{k.label} <span className="text-red-600">*</span></span>
@@ -94,7 +80,7 @@ export default function DaftarAkun() {
         </label>)}
         <button type="submit" className="grid h-12 cursor-pointer place-items-center rounded-lg border-0 bg-[#ffcc29] text-sm font-bold text-gray-800 no-underline disabled:cursor-wait disabled:bg-[#e1e4e9] disabled:text-gray-500" disabled={proses}>{proses ? 'Memproses...' : 'DAFTAR'}</button>
         <p className="m-0 text-center text-xs text-gray-500 [&_a]:font-bold [&_a]:text-[#073a75]">Sudah punya akun? <Link href="/uc02">Masuk</Link></p>
-      </form>}
+      </form>
     </section>
   </main>;
 }

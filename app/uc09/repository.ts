@@ -23,18 +23,33 @@ export function hitungBelumDibaca(daftar: Notifikasi[]): number {
   return daftar.filter((n) => !n.sudah_dibaca).length;
 }
 
+// Lonceng di Beranda: jumlah notifikasi yang belum dibaca. RLS membatasi ke milik akun yang masuk.
+export async function hitungBelumDibacaAkun(): Promise<number> {
+  if (!supabase) return 0;
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return 0;
+  const { count, error } = await supabase.from('notifikasi').select('id', { count: 'exact', head: true }).eq('sudah_dibaca', false);
+  return error ? 0 : count ?? 0;
+}
+
 // pilihNotifikasi() -> tandaiDibaca() -> tujuan = ambilHalamanTujuan()
 export async function bukaNotifikasi(notifikasi: Notifikasi): Promise<string> {
   if (supabase && !notifikasi.sudah_dibaca) {
     await supabase.rpc('tandai_dibaca_uc09', { p_id: notifikasi.id });
   }
+  // Notifikasi klaim -> Halaman Status Klaim (UC-13) milik pengaju.
+  if (supabase && notifikasi.id_klaim && !notifikasi.id_laporan_kehilangan && !notifikasi.id_laporan_temuan) {
+    const { data: nomor, error } = await supabase.rpc('ambil_nomor_klaim_uc09', { p_id_klaim: notifikasi.id_klaim });
+    if (!error && typeof nomor === 'string' && nomor) return ambilHalamanTujuan(notifikasi, nomor);
+  }
   return ambilHalamanTujuan(notifikasi);
 }
 
-// Notifikasi laporan -> Detail Laporan Saya (UC-08); notifikasi klaim -> Barang Temuan (UC-12).
-export function ambilHalamanTujuan(notifikasi: Notifikasi): string {
+// Notifikasi laporan -> Detail Laporan Saya (UC-08); notifikasi klaim -> Status Klaim (UC-13),
+// atau Barang Temuan (UC-12) kalau nomor klaim tidak tersedia.
+export function ambilHalamanTujuan(notifikasi: Notifikasi, nomorKlaim?: string): string {
   if (notifikasi.id_laporan_kehilangan) return `/uc08/${notifikasi.id_laporan_kehilangan}?jenis=Kehilangan`;
   if (notifikasi.id_laporan_temuan) return `/uc08/${notifikasi.id_laporan_temuan}?jenis=Temuan`;
-  if (notifikasi.id_klaim) return '/uc12';
+  if (notifikasi.id_klaim) return nomorKlaim ? `/uc13/${encodeURIComponent(nomorKlaim)}` : '/uc12';
   return '/uc09';
 }

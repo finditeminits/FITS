@@ -5,7 +5,10 @@ import { supabase } from '../supabase';
 import type { GalatIsian, HasilDaftar, IsianDaftar } from './types';
 
 export const PANJANG_MINIMAL_SANDI = 8;
-const POLA_EMAIL_ITS = /^[^@\s]+@(its\.ac\.id|mhs\.its\.ac\.id)$/i;
+// Email ITS: berdomain its.ac.id, termasuk subdomainnya seperti student.its.ac.id (FR-01, UC-01/02/03).
+// Pola yang sama dipakai trigger buat_profil_uc01 di database/sql/uc01_daftar_akun.sql.
+const POLA_EMAIL_ITS = /^[^@\s]+@([a-z0-9-]+\.)*its\.ac\.id$/i;
+export const PESAN_EMAIL_ITS = 'FITS hanya menerima email ITS (berdomain its.ac.id, misalnya @student.its.ac.id).';
 const POLA_NRP = /^[0-9]{10}$/;
 
 export function isEmailITS(email: string): boolean {
@@ -27,7 +30,7 @@ export function periksaIsian(isian: IsianDaftar): GalatIsian {
   if (Object.keys(galat).length) return galat;
 
   if (!POLA_NRP.test(isian.nrp.trim())) galat.nrp = 'NRP harus 10 digit angka.';
-  if (!isEmailITS(isian.email)) galat.email = 'Gunakan alamat email ITS (@its.ac.id atau @mhs.its.ac.id).';
+  if (!isEmailITS(isian.email)) galat.email = PESAN_EMAIL_ITS;
   if (!isKataSandiValid(isian.kataSandi, isian.ulangan)) {
     if (isian.kataSandi.length < PANJANG_MINIMAL_SANDI) {
       galat.kataSandi = `Kata sandi belum memenuhi ketentuan panjang minimal (${PANJANG_MINIMAL_SANDI} karakter).`;
