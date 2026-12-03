@@ -1,2 +1,52 @@
-.similar-results{width:100%;display:flex;flex-direction:column;gap:12px;flex:1}.similar-results>.intro{margin:4px 0}.similar-card{display:flex;background:#fff;border:1px solid #dde1e7;border-radius:12px;overflow:hidden;min-height:154px}.similar-photo{width:104px;flex:none;background:#e1e4e9;color:#6b7280;display:grid;place-items:center;font-size:28px}.similar-info{flex:1;min-width:0;padding:12px;display:flex;flex-direction:column;justify-content:space-between;gap:12px}.similar-info strong{font-size:15px}.similar-info p{font-size:12px;color:#6b7280;margin:5px 0}.similar-info button{width:100%;height:36px;background:white;border:1px solid #073a75;border-radius:8px;color:#073a75;font-size:12px;font-weight:700}.similar-continue{margin-top:auto;height:48px;background:#ffcc29;border:0;border-radius:8px;color:#1f2937;font-weight:700}
-.phone select{display:block;width:100%;height:42px;margin-top:5px;padding:0 12px;border:1px solid #dde1e7;border-radius:12px;background:#fff;color:#1f2937;font-size:14px}.similar-continue:disabled{opacity:.5;cursor:not-allowed}
+@reference "../tailwind.css";
+
+.similar-results {
+  @apply w-[100%] flex flex-col gap-[12px];
+  @apply flex-1;
+}
+
+.similar-results>.intro {
+  @apply my-[4px] mx-0;
+}
+
+.similar-card {
+  @apply flex [background:#fff] [border:1px_solid_#dde1e7];
+  @apply rounded-[12px] overflow-hidden min-h-[154px];
+}
+
+.similar-photo {
+  @apply w-[104px] flex-none [background:#e1e4e9] text-fits-muted grid place-items-center text-[28px];
+}
+
+.similar-info {
+  @apply flex-1 min-w-[0] p-[12px] flex;
+  @apply flex-col justify-between gap-[12px];
+}
+
+.similar-info strong {
+  @apply text-[15px];
+}
+
+.similar-info p {
+  @apply text-[12px] text-fits-muted my-[5px] mx-0;
+}
+
+.similar-info button {
+  @apply w-[100%] h-[36px] [background:white] [border:1px_solid_#073a75];
+  @apply rounded-[8px] text-fits-navy text-[12px];
+  @apply font-bold;
+}
+
+.similar-continue {
+  @apply mt-[auto] h-[48px] [background:var(--color-fits-yellow)] [border:0];
+  @apply rounded-[8px] text-fits-ink font-bold;
+}
+
+.phone select {
+  @apply block w-[100%] h-[42px] mt-[5px] py-0 px-[12px] [border:1px_solid_#dde1e7];
+  @apply rounded-[12px] [background:#fff] text-fits-ink text-[14px];
+}
+
+.similar-continue:disabled {
+  @apply [opacity:.5] cursor-not-allowed;
+}

@@ -1,3 +1,12 @@
 @layer theme, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities);
+
+@theme static {
+  --color-fits-navy: #073a75;
+  --color-fits-yellow: #ffcc29;
+  --color-fits-ink: #1f2937;
+  --color-fits-muted: #6b7280;
+  --color-fits-line: #dde1e7;
+  --color-fits-surface: #f6f7f9;
+}

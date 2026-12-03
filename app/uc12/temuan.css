@@ -19,8 +19,8 @@
 }
 
 .search-box {
-  @apply h-12 flex-1 min-w-0 flex items-center gap-2.5 py-0 px-3 border border-solid border-[#c2c6d3]
-     rounded-lg bg-white;
+  @apply h-12 flex-1 min-w-0 flex items-center gap-2.5 py-0 px-3 border border-solid border-[#c2c6d3] rounded-lg
+    bg-white;
 }
 
 .search-box img {
@@ -61,7 +61,7 @@
 
 .chip-aktif button {
   @apply h-8 inline-flex items-center gap-1.5 py-0 px-3 bg-[#073a75] border border-solid border-[#073a75]
-     rounded-full text-white text-[12px] font-semibold whitespace-nowrap cursor-pointer;
+    rounded-full text-white text-[12px] font-semibold whitespace-nowrap cursor-pointer;
 }
 
 .chip-aktif button span {
@@ -71,13 +71,12 @@
 /* Ringkasan hasil & daftar */
 
 .temuan-count {
-  @apply h-11 shrink-0 py-0 px-5 flex items-center justify-between text-[#4b5563] text-[12px]
-     font-semibold;
+  @apply h-11 shrink-0 py-0 px-5 flex items-center justify-between text-[#4b5563] text-[12px] font-semibold;
 }
 
 .temuan-count button {
   @apply flex gap-1 items-center border-0 p-0 bg-transparent text-[#073a75] font-semibold text-[12px]
-     cursor-pointer;
+    cursor-pointer;
 }
 
 .temuan-count img {
@@ -85,7 +84,7 @@
 }
 
 .temuan-count img.terbalik {
-  transform:rotate(180deg);
+  @apply [transform:rotate(180deg)];
 }
 
 .temuan-list {
@@ -94,7 +93,7 @@
 
 .found-card {
   @apply h-33 shrink-0 flex bg-white border border-solid border-[#dde1e7] rounded-xl overflow-hidden;
-  box-shadow:0 1px 2px #0000000d;
+  @apply [box-shadow:0_1px_2px_#0000000d];
 }
 
 .found-photo {
@@ -111,7 +110,7 @@
 
 .found-body h2 {
   @apply text-[15px] leading-[20px] font-semibold text-[#1f2937] m-0 overflow-hidden text-ellipsis
-     whitespace-nowrap;
+    whitespace-nowrap;
 }
 
 .found-body p,
@@ -154,8 +153,8 @@
 .found-actions button,
 .found-actions a,
 .found-actions .tombol-detail {
-  @apply h-7.5 w-15 shrink-0 py-0 px-3 bg-[#ffcc29] border-0 rounded-lg text-[12px] font-bold
-     text-[#1f2937] inline-flex items-center justify-center no-underline cursor-pointer;
+  @apply h-7.5 w-15 shrink-0 py-0 px-3 bg-[#ffcc29] border-0 rounded-lg text-[12px] font-bold text-[#1f2937]
+    inline-flex items-center justify-center no-underline cursor-pointer;
 }
 
 .found-actions .tombol-detail.garis {
@@ -191,7 +190,7 @@
 .hasil-kosong button,
 .hasil-kosong a {
   @apply w-full h-12 py-0 px-3 bg-[#ffcc29] border-0 rounded-lg text-[14px] font-bold text-[#1f2937] flex
-     items-center justify-center no-underline cursor-pointer;
+    items-center justify-center no-underline cursor-pointer;
 }
 
 /* Detail Barang */
@@ -260,8 +259,8 @@
 /* Panel filter: latar gelap & bottom sheet */
 
 .filter-overlay {
-  @apply fixed inset-y-0 left-1/2 z-5 flex w-full max-w-[390px] -translate-x-1/2 items-end
-    bg-[#07192ccc] backdrop-blur-[4px];
+  @apply fixed inset-y-0 left-1/2 z-5 flex w-full max-w-[390px] -translate-x-1/2 items-end bg-[#07192ccc]
+    backdrop-blur-[4px];
 }
 
 .filter-sheet {
@@ -305,8 +304,8 @@
 }
 
 .filter-fields .pills button {
-  @apply h-8 inline-flex items-center gap-1.5 py-0 px-3 bg-white border border-solid border-[#c2c6d3]
-     rounded-full text-[#4b5563] text-[12px] leading-normal font-medium whitespace-nowrap cursor-pointer;
+  @apply h-8 inline-flex items-center gap-1.5 py-0 px-3 bg-white border border-solid border-[#c2c6d3] rounded-full
+    text-[#4b5563] text-[12px] leading-normal font-medium whitespace-nowrap cursor-pointer;
 }
 
 .filter-fields .pills button.chosen {
@@ -318,17 +317,16 @@
 }
 
 .filter-fields select {
-  @apply w-full h-11 border border-solid border-[#c2c6d3] rounded-lg [padding:0_40px_0_16px]
-     text-[#6b7280] appearance-none cursor-pointer;
+  @apply w-full h-11 border border-solid border-[#c2c6d3] rounded-lg [padding:0_40px_0_16px] text-[#6b7280]
+    appearance-none cursor-pointer;
   background:#fff url(/uc12/panah-dropdown.svg) no-repeat right 16px center/12px 12px;
-  font:14px Inter,Arial,sans-serif;
-  -webkit-appearance:none;
+  @apply [font:14px_Inter,Arial,sans-serif] [-webkit-appearance:none];
 }
 
 .filter-fields select:focus-visible,
 .input-tanggal:focus-within {
   @apply outline-none border-[#073a75];
-  box-shadow:0 0 0 1px #073a75;
+  @apply [box-shadow:0_0_0_1px_#073a75];
 }
 
 .date-row {
@@ -336,9 +334,8 @@
 }
 
 .input-tanggal {
-  @apply relative flex-1 min-w-0 h-10 flex items-center justify-between gap-1.5 py-0 px-3 border
-     border-solid border-[#c2c6d3] rounded-lg bg-white text-[12px] font-normal text-[#4b5563]
-     cursor-pointer;
+  @apply relative flex-1 min-w-0 h-10 flex items-center justify-between gap-1.5 py-0 px-3 border border-solid
+    border-[#c2c6d3] rounded-lg bg-white text-[12px] font-normal text-[#4b5563] cursor-pointer;
 }
 
 .input-tanggal span {
@@ -362,8 +359,8 @@
 }
 
 .filter-actions button {
-  @apply h-12 w-22 shrink-0 border border-solid border-[#073a75] bg-white rounded-lg text-[#073a75]
-     text-[14px] font-bold py-0 px-3 cursor-pointer;
+  @apply h-12 w-22 shrink-0 border border-solid border-[#073a75] bg-white rounded-lg text-[#073a75] text-[14px]
+    font-bold py-0 px-3 cursor-pointer;
 }
 
 .filter-actions button:last-child {

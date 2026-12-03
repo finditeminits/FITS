@@ -48,6 +48,9 @@ export async function bukaNotifikasi(notifikasi: Notifikasi): Promise<string> {
 // Notifikasi laporan -> Detail Laporan Saya (UC-08); notifikasi klaim -> Status Klaim (UC-13),
 // atau Barang Temuan (UC-12) kalau nomor klaim tidak tersedia.
 export function ambilHalamanTujuan(notifikasi: Notifikasi, nomorKlaim?: string): string {
+  if (notifikasi.jenis === 'Kecocokan Baru' && notifikasi.id_laporan_temuan) {
+    return `/uc12/${notifikasi.id_laporan_temuan}?cocok=1`;
+  }
   if (notifikasi.id_laporan_kehilangan) return `/uc08/${notifikasi.id_laporan_kehilangan}?jenis=Kehilangan`;
   if (notifikasi.id_laporan_temuan) return `/uc08/${notifikasi.id_laporan_temuan}?jenis=Temuan`;
   if (notifikasi.id_klaim) return nomorKlaim ? `/uc13/${encodeURIComponent(nomorKlaim)}` : '/uc12';

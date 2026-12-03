@@ -1,6 +1,6 @@
 # FITS
 
-Proyek ini berisi halaman FITS yang dibuat dengan Next.js, React, TypeScript, dan CSS. UC-05 menggunakan Supabase untuk menyimpan dan menampilkan laporan kehilangan. Beberapa halaman lain masih menggunakan data contoh.
+FITS menggunakan Next.js, React, TypeScript, Tailwind CSS, dan Supabase.
 
 Jalankan `npm install`, lalu `npm run dev`.
 
@@ -10,7 +10,7 @@ Penyimpanan foto UC-05 membutuhkan bucket privat `foto-kehilangan` dan kebijakan
 
 Halaman `/uc07` berisi rancangan form laporan temuan, dan `/uc06` untuk mencari laporan serupa. Pencarian memerlukan fungsi SQL yang disiapkan terpisah; penyimpanan laporan temuan dan pencatatan kecocokan masih dalam pengerjaan.
 
-Tailwind CSS dapat digunakan bersama file CSS biasa yang sudah ada. Reset global Tailwind tidak diaktifkan agar gaya halaman yang lama tetap terjaga.
+Gunakan utility Tailwind di komponen atau `@apply` untuk pola bersama. Warna aplikasi ada di `app/tailwind.css`. Preflight tidak diaktifkan agar gaya elemen bawaan tetap sesuai tampilan FITS.
 
 Skrip SQL yang digunakan untuk UC-05, UC-06, dan UC-07 tersedia di [`database/sql`](database/sql/README.md), beserta urutan dan status penerapannya.
 
@@ -29,3 +29,5 @@ Skrip SQL yang digunakan untuk UC-05, UC-06, dan UC-07 tersedia di [`database/sq
 UC-15 dan UC-16 menggunakan Supabase. Masuk dengan akun yang memiliki peran `petugas` pada tabel `profil`. Urutan SQL ada di [panduan database](database/sql/README.md).
 
 Di Next.js App Router, folder dan file `page.tsx` menentukan alamat halaman. Proyek ini tidak memakai file view PHP atau `web.php`.
+
+Untuk UC-03, masukkan alamat `/uc03/reset` dari domain deploy ke daftar Redirect URLs pada Supabase Auth. Pengiriman email ke pengguna FITS mengikuti konfigurasi SMTP proyek. UC-09 memakai [worker push di Supabase](database/sql/README.md#uc-09-notifikasi-perangkat).

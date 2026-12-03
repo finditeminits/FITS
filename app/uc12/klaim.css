@@ -15,8 +15,7 @@
 }
 
 .sukses-ring {
-  @apply w-12 h-12 shrink-0 rounded-full grid place-items-center bg-[#e7f6ee] border border-solid
-     border-[#b9e5cd];
+  @apply w-12 h-12 shrink-0 rounded-full grid place-items-center bg-[#e7f6ee] border border-solid border-[#b9e5cd];
 }
 
 .sukses-ikon {
@@ -38,8 +37,7 @@
 /* Kartu Barang & Status Pengajuan */
 
 .status-kartu-barang {
-  @apply w-full bg-white border border-solid border-[#dde1e7] rounded-xl p-3 text-left flex flex-col
-     gap-1.5;
+  @apply w-full bg-white border border-solid border-[#dde1e7] rounded-xl p-3 text-left flex flex-col gap-1.5;
 }
 
 .status-barang-top {
@@ -55,8 +53,7 @@
 }
 
 .status-barang-info h3 {
-  @apply text-[16px] leading-[21px] font-bold text-[#1f2937] m-0 overflow-hidden text-ellipsis
-     whitespace-nowrap;
+  @apply text-[16px] leading-[21px] font-bold text-[#1f2937] m-0 overflow-hidden text-ellipsis whitespace-nowrap;
 }
 
 .status-barang-info p {
@@ -69,7 +66,7 @@
 
 .lencana-klaim {
   @apply rounded-full py-1 px-2 bg-[#edf3fa] text-[#073a75] text-[10px] leading-[12px] font-semibold
-     whitespace-nowrap;
+    whitespace-nowrap;
 }
 
 .pemisah {
@@ -107,8 +104,7 @@
 /* Kartu Pos Drop-off Tujuan */
 
 .status-kartu-pos {
-  @apply w-full bg-white border border-solid border-[#dde1e7] rounded-xl p-3.5 text-left flex flex-col
-     gap-2.5;
+  @apply w-full bg-white border border-solid border-[#dde1e7] rounded-xl p-3.5 text-left flex flex-col gap-2.5;
 }
 
 .status-kartu-pos h3 {
@@ -143,8 +139,7 @@
 
 .tombol-utama,
 .tombol-sekunder {
-  @apply flex items-center justify-center h-12 w-full rounded-lg font-bold text-[14px] no-underline
-     cursor-pointer;
+  @apply flex items-center justify-center h-12 w-full rounded-lg font-bold text-[14px] no-underline cursor-pointer;
 }
 
 .tombol-utama {
@@ -251,12 +246,12 @@
 
 .isian-jawaban input:not(.file) {
   @apply h-9 m-0 py-0 px-3 border border-solid border-[#dde1e7] rounded-xl bg-white text-[#1f2937];
-  font: 14px/18px Inter, Arial, sans-serif;
+  @apply [font:14px/18px_Inter,_Arial,_sans-serif];
 }
 
 .isian-jawaban input:not(.file):focus-visible {
   @apply outline-none border-[#073a75];
-  box-shadow: 0 0 0 1px #073a75;
+  @apply [box-shadow:0_0_0_1px_#073a75];
 }
 
 .verifikasi-kartu.ada-galat input:not(.file) {
@@ -264,7 +259,7 @@
 }
 
 .verifikasi-kartu.ada-galat input:not(.file):focus-visible {
-  box-shadow: 0 0 0 1px #b42318;
+  @apply [box-shadow:0_0_0_1px_#b42318];
 }
 
 .galat-teks {
@@ -303,7 +298,7 @@
 
 .upload-bukti-btn {
   @apply flex items-center gap-2 h-9 py-0 px-3 border border-solid border-[#dde1e7] rounded-xl bg-white
-     text-[#073a75] text-[12px] font-normal text-left cursor-pointer;
+    text-[#073a75] text-[12px] font-normal text-left cursor-pointer;
 }
 
 .pilihan-bukti {
@@ -327,8 +322,8 @@
 }
 
 .jenis-bukti button {
-  @apply h-7 min-w-0 py-0 px-1 border border-solid border-[#dde1e7] rounded-lg bg-white text-[#1f2937]
-     text-[12px] font-semibold whitespace-nowrap cursor-pointer;
+  @apply h-7 min-w-0 py-0 px-1 border border-solid border-[#dde1e7] rounded-lg bg-white text-[#1f2937] text-[12px]
+    font-semibold whitespace-nowrap cursor-pointer;
 }
 
 .jenis-bukti button.dipilih {
@@ -336,8 +331,8 @@
 }
 
 .unggah-bukti {
-  @apply flex items-center justify-center gap-1.5 h-8 border border-solid border-[#073a75] rounded-xl
-     bg-white text-[#073a75] text-[13px] font-bold cursor-pointer;
+  @apply flex items-center justify-center gap-1.5 h-8 border border-solid border-[#073a75] rounded-xl bg-white
+    text-[#073a75] text-[13px] font-bold cursor-pointer;
 }
 
 .bukti-terlampir {
@@ -357,8 +352,7 @@
 }
 
 .bukti-info strong {
-  @apply text-[13px] leading-[16px] font-semibold text-[#1f2937] overflow-hidden text-ellipsis
-     whitespace-nowrap;
+  @apply text-[13px] leading-[16px] font-semibold text-[#1f2937] overflow-hidden text-ellipsis whitespace-nowrap;
 }
 
 .bukti-info div {

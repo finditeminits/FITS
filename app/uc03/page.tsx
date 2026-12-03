@@ -8,6 +8,8 @@ import { kirimTautanPemulihan, periksaEmail } from './repository';
 
 const TOMBOL_UTAMA = 'grid h-12 cursor-pointer place-items-center rounded-lg border-0 bg-[#ffcc29] text-sm font-bold text-gray-800 no-underline disabled:cursor-wait disabled:bg-[#e1e4e9] disabled:text-gray-500';
 const TOMBOL_KEDUA = 'h-11 cursor-pointer rounded-lg border border-[#073a75] bg-white text-[13px] font-bold text-[#073a75] disabled:opacity-60';
+const KARTU_FORM = 'flex !flex-none flex-col gap-3 rounded-xl border border-[#dde1e7] bg-white p-4 [&_label]:flex [&_label]:flex-col [&_label]:gap-2 [&_label]:text-[13px] [&_label]:font-semibold [&_input]:box-border [&_input]:!h-12 [&_input]:w-full [&_input]:!rounded-lg [&_input]:border [&_input]:!border-[#dde1e7] [&_input]:!px-3 [&_input]:!text-[13px] [&_input]:font-normal [&_small]:text-[11px] [&_small]:font-normal [&_small]:text-red-700';
+const TAUTAN_LOGIN = 'py-1 text-center text-xs font-bold text-[#073a75] no-underline';
 
 function LupaKataSandi() {
   // Alternate 4: Halaman Reset mengarahkan ke sini kalau tautan kedaluwarsa atau sudah terpakai.
@@ -46,31 +48,32 @@ function LupaKataSandi() {
       <h1>Lupa Kata Sandi</h1>
     </header>
     <section className="view-content">
-      <div className="flex flex-col items-center gap-1.5 pb-1 text-center [&_h2]:mt-1.5 [&_h2]:mb-0 [&_h2]:text-xl [&_h2]:text-[#073a75] [&_p]:m-0 [&_p]:text-xs [&_p]:leading-[18px] [&_p]:text-gray-500">
-        <span className="grid h-16 w-16 place-items-center rounded-full bg-[#edf3fa] [&_img]:h-[30px] [&_img]:w-[30px]"><img src="/uc01/email.svg" alt="" /></span>
-        <h2>Pulihkan Kata Sandi</h2>
-        <p>Masukkan email ITS akunmu. FITS akan mengirim tautan untuk membuat kata sandi baru.</p>
+      <div className="flex flex-col items-center gap-3 py-5 text-center">
+        <span className="grid h-20 w-20 place-items-center rounded-xl bg-[#edf3fa] [&_img]:h-[30px] [&_img]:w-[30px]"><img src="/uc01/email.svg" alt="" /></span>
+        <h2 className="m-0 text-xl text-[#1f2937]">Lupa Kata Sandi?</h2>
+        <p className="m-0 text-sm leading-5 text-gray-500">Masukkan email ITS yang terdaftar untuk menerima tautan pemulihan kata sandi.</p>
       </div>
 
       {tautanTidakBerlaku && !terkirim && <p className="m-0 rounded-lg bg-red-50 px-3 py-2.5 text-xs leading-[18px] text-red-700" role="alert">
         Tautan pemulihan sudah kedaluwarsa atau sudah terpakai. Minta tautan baru di bawah ini.</p>}
 
-      {terkirim ? <>
-        <div className="rounded-xl border border-[#c9d8ec] bg-[#edf3fa] p-3 text-xs leading-[18px] [&_p]:mt-1.5 [&_p]:mb-0" role="status">
-          <strong className="text-[#073a75]">Tautan Pemulihan Dikirim</strong>
-          <p>Jika <b>{terkirim}</b> terdaftar di FITS, tautan pemulihan sudah dikirim ke email tersebut. Tautan hanya bisa dipakai satu kali.</p>
+      {terkirim ? <div className={KARTU_FORM}>
+        <label>Email ITS<input type="email" value={terkirim} readOnly /></label>
+        <div className="rounded-lg bg-[#edf3fa] p-3 text-xs leading-[18px] text-[#073a75]" role="status">
+          <strong>Periksa Email Kamu</strong>
+          <p className="mt-1.5 mb-0">Jika email tersebut terdaftar di FITS, tautan pemulihan akan dikirimkan. Silakan periksa kotak masuk atau folder spam.</p>
         </div>
         {pesanUlang && <p className="m-0 text-xs text-gray-600" role="status">{pesanUlang}</p>}
         <button type="button" className={TOMBOL_KEDUA} onClick={kirimUlang} disabled={proses}>{proses ? 'Mengirim...' : 'Kirim Ulang'}</button>
-        <Link className={TOMBOL_UTAMA} href="/uc02">Ke Halaman Login</Link>
-      </> : <form noValidate onSubmit={kirim} className="flex !flex-none flex-col gap-3 rounded-xl border border-[#dde1e7] bg-white p-5 [&_label]:flex [&_label]:flex-col [&_label]:gap-1.5 [&_label]:text-[13px] [&_label]:font-semibold [&_input]:box-border [&_input]:!h-11 [&_input]:w-full [&_input]:!rounded-lg [&_input]:border [&_input]:!border-[#dde1e7] [&_input]:!px-3 [&_input]:!text-[13px] [&_input]:font-normal [&_small]:text-[11px] [&_small]:font-normal [&_small]:text-red-700">
+        <Link className={TAUTAN_LOGIN} href="/uc02">Kembali ke Login</Link>
+      </div> : <form noValidate onSubmit={kirim} className={KARTU_FORM}>
         <label className={galat ? '[&_input]:!border-red-600 [&_input]:!bg-red-50' : ''}>
           <span>Email ITS <span className="text-red-600">*</span></span>
           <input type="email" name="email" autoComplete="email" placeholder="nama@student.its.ac.id" value={email} onChange={(e) => setEmail(e.target.value)} />
           {galat && <small role="alert">{galat}</small>}
         </label>
         <button type="submit" className={TOMBOL_UTAMA} disabled={proses}>{proses ? 'Mengirim...' : 'KIRIM TAUTAN'}</button>
-        <p className="m-0 text-center text-xs text-gray-500 [&_a]:font-bold [&_a]:text-[#073a75]">Ingat kata sandimu? <Link href="/uc02">Masuk</Link></p>
+        <Link className={TAUTAN_LOGIN} href="/uc02">Kembali ke Login</Link>
       </form>}
     </section>
   </main>;

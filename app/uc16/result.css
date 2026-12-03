@@ -1,1 +1,5 @@
-.demo-confirmation{margin:0;padding:8px;border-radius:8px;background:#dcfce7;color:#167447;font-size:12px;line-height:16px}
+@reference "../tailwind.css";
+
+.demo-confirmation {
+  @apply m-0 p-[8px] rounded-[8px] [background:#dcfce7] text-[#167447] text-[12px] leading-[16px];
+}
