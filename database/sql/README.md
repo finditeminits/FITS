@@ -35,13 +35,21 @@ pembuat Laporan Temuan. Jalankan ulang file ini di SQL Editor setelah
 `uc08_laporan_saya.sql` dan `uc09_notifikasi.sql`.
 
 `pg_cron` dan dua jadwal UC-09/UC-10 sudah aktif pada Project FITS.
-Pencatatan kecocokan pada pilihan "Ini Barang yang Sama" belum diimplementasi.
 
 ## UC-09 Notifikasi Perangkat
 
 Jalankan `uc09_02_push_perangkat.sql` dan `uc09_03_jwt_worker.sql` setelah skema notifikasi dan `pg_cron` tersedia. Kedua migrasi sudah diterapkan di Project FITS. Deploy `supabase/functions/kirim-push-uc09` dengan verifikasi JWT aktif.
 
 Jadwal pengiriman memakai empat entri Vault. Nilai `fits_uc09_url` berisi URL proyek, `fits_uc09_anon_jwt` berisi kunci anon JWT proyek yang masih aktif, `fits_uc09_worker` berisi token acak 32 byte dalam format heksadesimal, dan `fits_uc09_vapid` berisi JSON dengan `subject`, `publicKey`, serta `privateKey`. Kunci VAPID dipertahankan agar perangkat yang sudah terdaftar tetap dapat menerima push.
+
+## Perbaikan UC-01 dan pemasangan UC-11
+
+Pada audit 3 Desember 2026, perbaikan regex UC-01 dan fungsi penerimaan barang UC-11 belum aktif di Project FITS. Jalankan file berikut satu per satu lewat SQL Editor:
+
+1. `uc01_perbaikan_domain_email_its.sql` untuk memperbaiki pendaftaran mahasiswa yang memakai `NRP@student.its.ac.id`.
+2. `uc11_01_status_tervalidasi.sql` untuk menambahkan nilai enum pertanyaan.
+3. `uc11_02_penerimaan_barang.sql` untuk mengaktifkan penerimaan dan pemeriksaan pertanyaan. Jalankan setelah langkah 2 selesai karena ada batas transaksi untuk nilai enum baru.
+4. `uc06_02_kecocokan.sql` untuk menautkan laporan pasangan pada UC-05 dan UC-07 serta menampilkan pasangan di Detail Laporan (UC-08). Memerlukan tabel laporan, fungsi pencarian UC-06, simpan temuan UC-07, dan notifikasi UC-09. Jika versi lama sudah dijalankan, jalankan ulang file ini untuk menambahkan fungsi baca. Pasangan yang sudah tersimpan tetap ada.
 
 ## UC-15 dan UC-16
 

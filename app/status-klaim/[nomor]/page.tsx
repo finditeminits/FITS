@@ -6,8 +6,9 @@ import { Suspense, useEffect, useState } from 'react';
 import { formatWaktuPengajuan } from '../../../lib/fits/klaim';
 import { ambilRepositori, type DetailKlaim } from '../../../lib/fits/repositori';
 import { KepalaHalaman, NavBawah, Pemberitahuan } from '../../komponen/umum';
+import { supabase } from '../../supabase';
 
-type Muatan = DetailKlaim | null | undefined; // undefined = masih memuat
+type Muatan = DetailKlaim | null | 'belum-masuk' | 'gagal' | undefined;
 
 function StatusKlaim() {
   const { nomor } = useParams<{ nomor: string }>();
@@ -18,10 +19,14 @@ function StatusKlaim() {
     let aktif = true;
     setMuatan(undefined);
     async function muat() {
+      if (!supabase) throw new Error('Koneksi FITS belum tersedia.');
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!aktif) return;
+      if (!user) { setMuatan('belum-masuk'); return; }
       const detail = await ambilRepositori().ambilDetailKlaim(nomor);
       if (aktif) setMuatan(detail);
     }
-    void muat().catch(() => { if (aktif) setMuatan(null); });
+    void muat().catch(() => { if (aktif) setMuatan('gagal'); });
     return () => { aktif = false; };
   }, [nomor]);
 
@@ -35,17 +40,18 @@ function StatusKlaim() {
     );
   }
 
-  if (muatan === null) {
+  if (muatan === null || typeof muatan === 'string') {
     return (
       <main className="view-phone">
         <KepalaHalaman judul="Status Klaim" kembali="/barang-temuan" labelKembali="Kembali ke Barang Temuan" />
         <section className="view-content">
           <div className="hasil-kosong">
             <div>
-              <h2>Klaim Tidak Ditemukan</h2>
-              <p>Nomor pengajuan klaim ini tidak tersedia.</p>
+              <h2>{muatan === 'belum-masuk' ? 'Masuk untuk melihat status klaim' : muatan === 'gagal' ? 'Status klaim belum bisa dimuat' : 'Klaim Tidak Ditemukan'}</h2>
+              {muatan === null && <p>Nomor pengajuan klaim ini tidak tersedia.</p>}
             </div>
-            <Link href="/barang-temuan">Kembali ke Barang Temuan</Link>
+            {muatan === 'belum-masuk' ? <Link href={`/masuk?next=${encodeURIComponent(`/status-klaim/${nomor}`)}`}>Masuk</Link>
+              : <Link href="/barang-temuan">Kembali ke Barang Temuan</Link>}
           </div>
         </section>
         <NavBawah aktif="Laporan" />

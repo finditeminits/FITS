@@ -1,28 +1,29 @@
 import { supabase } from '../supabase';
 
 export function mendukungPush() {
-  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  return window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
 
 export async function siapkanPush() {
-  if (!supabase || !mendukungPush()) return null;
+  if (!mendukungPush()) return null;
+  if (!supabase) throw new Error('Koneksi FITS belum tersedia.');
   const { data: kunci, error } = await supabase.rpc('kunci_push_uc09');
-  if (error || typeof kunci !== 'string') return null;
-  const pendaftaran = await navigator.serviceWorker.register('/fitspush.js');
-  await navigator.serviceWorker.ready;
+  if (error || typeof kunci !== 'string' || !kunci) throw new Error('Konfigurasi Web Push belum tersedia.');
+  await navigator.serviceWorker.register('/fitspush.js');
+  const pendaftaran = await navigator.serviceWorker.ready;
   return { pendaftaran, kunci };
 }
 
 export async function aktifkanPush(pendaftaran: ServiceWorkerRegistration, kunci: string) {
   if (!supabase) throw new Error('Supabase belum tersedia.');
-  let perangkat = await pendaftaran.pushManager.getSubscription();
-  perangkat ??= await pendaftaran.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: kunci });
+  const yangAda = await pendaftaran.pushManager.getSubscription();
+  const perangkat = yangAda ?? await pendaftaran.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: kunci });
   const { keys } = perangkat.toJSON();
   const { data, error } = await supabase.rpc('atur_perangkat_push_uc09', {
     p_endpoint: perangkat.endpoint, p_p256dh: keys?.p256dh, p_auth: keys?.auth,
   });
   if (error || data !== true) {
-    await perangkat.unsubscribe();
+    if (!yangAda) await perangkat.unsubscribe().catch(() => false);
     throw new Error('Perangkat belum berhasil didaftarkan.');
   }
 }

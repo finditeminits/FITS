@@ -13,6 +13,7 @@ function PopupKeluar() {
   const [galat, setGalat] = useState('');
 
   async function tekanKeluar() {
+    if (proses) return;
     setProses(true); setGalat('');
     const galatKeluar = await keluar();
     if (galatKeluar) { setProses(false); setGalat(galatKeluar); return; }
@@ -20,7 +21,7 @@ function PopupKeluar() {
   }
 
   // Alternate 1: Batal menutup popup dan menampilkan kembali halaman asal.
-  const batal = () => router.replace(asal);
+  const batal = () => { if (!proses) router.replace(asal); };
 
   return <main className="view-phone uc17 relative">
     <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/45 p-6" onClick={batal}>

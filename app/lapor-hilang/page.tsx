@@ -1,44 +1,42 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { supabase } from '../supabase';
 import BarangSerupa from '../barang-serupa/BarangSerupa';
 import { NavBawah } from '../komponen/umum';
+import { LOKASI_LAIN, PilihanLokasi } from '../komponen/pilihan-lokasi';
+import { FotoPelaporan, JENIS_FOTO, KategoriPelaporan, KepalaPelaporan, LangkahPelaporan } from '../komponen/form-pelaporan';
+import { TombolGerak } from '../komponen/gerak';
 
 const icons = '/icons/';
+const langkah = ['Data barang', 'Lokasi yang dilewati', 'Periksa barang serupa'];
 
 export default function Home() {
-  const formRef = useRef<HTMLFormElement>(null);
+  const router = useRouter();
   const uploadedPhoto = useRef<{ file: File; path: string } | null>(null);
   const [category, setCategory] = useState('Dompet/KTP');
   const [photo, setPhoto] = useState<File | null>(null);
-  const [photoPreview, setPhotoPreview] = useState('');
   const [notice, setNotice] = useState('');
   const [step, setStep] = useState(1);
   const [location, setLocation] = useState('');
+  const [customLocation, setCustomLocation] = useState('');
   const [locations, setLocations] = useState<string[]>([]);
   const [report, setReport] = useState({ barang: '', deskripsi: '', tanggal: '', merek: '' });
   const [saving, setSaving] = useState(false);
   const [nomorLaporan, setNomorLaporan] = useState('');
+  const lokasiBaru = (location === LOKASI_LAIN ? customLocation : location).trim();
 
-  useEffect(() => {
-    if (!photo) { setPhotoPreview(''); return; }
-    const url = URL.createObjectURL(photo);
-    setPhotoPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [photo]);
-
-  function pilihFoto(file: File | undefined) {
-    if (!file) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+  function pilihFoto(file: File | null) {
+    if (file && (!JENIS_FOTO.includes(file.type) || file.size > 5 * 1024 * 1024)) {
       setNotice('Foto harus JPG, PNG, atau WebP dan maksimal 5 MB.');
       return;
     }
-    setNotice(''); setPhoto(file); uploadedPhoto.current = null;
+    setNotice(''); setPhoto(file);
   }
 
-  async function lanjut(event: FormEvent<HTMLFormElement>) {
+  function lanjut(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (step === 1) {
       const data = new FormData(event.currentTarget);
@@ -50,71 +48,104 @@ export default function Home() {
       setStep(2); setNotice(''); return;
     }
     if (step === 2) {
-      if (!locations.length && !location.trim()) { setNotice('Tambahkan minimal satu lokasi yang dilewati.'); return; }
-      if (location.trim()) { setLocations([...locations, location.trim()]); setLocation(''); }
+      if (location === LOKASI_LAIN && !lokasiBaru) { setNotice('Isi nama gedung atau area yang kamu lewati.'); return; }
+      if (!locations.length && !lokasiBaru) { setNotice('Tambahkan minimal satu lokasi yang kamu lewati.'); return; }
+      if (lokasiBaru) tambahLokasi();
       setStep(3); setNotice(''); return;
-    }
-    if (step === 3 && !saving) {
-      if (!supabase) { setNotice('Konfigurasi Supabase belum tersedia.'); return; }
-      setSaving(true);
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError || !user) { setNotice('Silakan masuk terlebih dahulu sebelum menyimpan laporan.'); setSaving(false); return; }
-      let photoPath: string | null = null;
-      if (photo) {
-        if (uploadedPhoto.current?.file === photo) {
-          photoPath = uploadedPhoto.current.path;
-        } else {
-          const extension = photo.type === 'image/png' ? 'png' : photo.type === 'image/webp' ? 'webp' : 'jpg';
-          const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
-          const { error: uploadError } = await supabase.storage.from('foto-kehilangan').upload(path, photo, { contentType: photo.type });
-          if (uploadError) { setNotice('Foto belum berhasil diunggah. Periksa pengaturan Storage lalu coba lagi.'); setSaving(false); return; }
-          uploadedPhoto.current = { file: photo, path };
-          photoPath = path;
-        }
-      }
-      const { data, error } = await supabase.from('laporan_kehilangan').insert({
-        id_pembuat: user.id, barang_nama: report.barang, barang_merek: report.merek,
-        barang_kategori: category, deskripsi: report.deskripsi,
-        lokasi_dilewati: locations, tanggal_kehilangan: report.tanggal || null, foto_barang: photoPath,
-      }).select('nomor_laporan').single();
-      setSaving(false);
-      if (error) { setNotice('Laporan belum tersimpan. Periksa data dan coba lagi.'); return; }
-      setNomorLaporan(data.nomor_laporan); setStep(4); setNotice('');
     }
   }
 
-  return <main className="phone">
-    <header>{step === 1 || step === 4 ? <Link className="back" href="/" aria-label="Kembali ke beranda"><img src={icons + '5ce6a.svg'} alt="" /></Link> : <button className="back" type="button" aria-label="Kembali" disabled={saving} onClick={() => { setStep(step - 1); setNotice(''); }}><img src={icons + '5ce6a.svg'} alt="" /></button>}<h1>{step === 3 ? 'Barang Serupa' : step === 4 ? 'Laporan Berhasil' : 'Lapor Hilang'}</h1></header>
-    <form ref={formRef} onSubmit={lanjut}>
-      <div className="content" hidden={step !== 1}>
-        <div className="progress"><div className="steps"><span className="active">1</span><span>2</span><span>3</span></div><strong>LANGKAH 1 DARI 3 - DATA BARANG</strong></div>
+  async function simpan(idTemuan?: string) {
+    if (saving) return;
+    if (!supabase) { setNotice('Konfigurasi Supabase belum tersedia.'); return; }
+    setSaving(true);
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) { setNotice('Silakan masuk terlebih dahulu sebelum menyimpan laporan.'); setSaving(false); return; }
+    let photoPath: string | null = null;
+    if (photo) {
+      if (uploadedPhoto.current?.file === photo) {
+        photoPath = uploadedPhoto.current.path;
+      } else {
+        const extension = photo.type === 'image/png' ? 'png' : photo.type === 'image/webp' ? 'webp' : 'jpg';
+        const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
+        const { error: uploadError } = await supabase.storage.from('foto-kehilangan').upload(path, photo, { contentType: photo.type });
+        if (uploadError) { setNotice('Foto belum berhasil diunggah. Coba simpan lagi.'); setSaving(false); return; }
+        uploadedPhoto.current = { file: photo, path };
+        photoPath = path;
+      }
+    }
+    setNotice('');
+    if (idTemuan) {
+      const { data: nomor, error } = await supabase.rpc('simpan_kehilangan_cocok_uc05', {
+        p_id_temuan: idTemuan, p_barang_nama: report.barang, p_barang_kategori: category,
+        p_deskripsi: report.deskripsi, p_barang_merek: report.merek,
+        p_lokasi: locations, p_tanggal: report.tanggal || null, p_foto_path: photoPath,
+      });
+      setSaving(false);
+      if (error || !nomor) {
+        setNotice('Kecocokan belum tersimpan. Coba lagi atau batalkan pilihan untuk melapor tanpa kecocokan.');
+        return;
+      }
+      router.push(`/barang-temuan/${idTemuan}?cocok=1`);
+      return;
+    }
+    const { data, error } = await supabase.from('laporan_kehilangan').insert({
+      id_pembuat: user.id, barang_nama: report.barang, barang_merek: report.merek,
+      barang_kategori: category, deskripsi: report.deskripsi,
+      lokasi_dilewati: locations, tanggal_kehilangan: report.tanggal || null, foto_barang: photoPath,
+    }).select('nomor_laporan').single();
+    setSaving(false);
+    if (error) { setNotice('Laporan belum tersimpan. Periksa data dan coba lagi.'); return; }
+    setNomorLaporan(data.nomor_laporan); setStep(4); setNotice('');
+  }
+
+  function tambahLokasi() {
+    if (!lokasiBaru) return;
+    setLocations(sebelumnya => sebelumnya.some(item => item.toLowerCase() === lokasiBaru.toLowerCase())
+      ? sebelumnya : [...sebelumnya, lokasiBaru]);
+    setLocation('');
+    setCustomLocation('');
+    setNotice('');
+  }
+
+  return <main className="phone report-flow">
+    <KepalaPelaporan judul={step === 3 ? 'Barang Serupa' : step === 4 ? 'Laporan Berhasil' : 'Lapor Hilang'}
+      langkah={step} sibuk={saving} kembali={step === 1 || step === 4 ? undefined : () => { setStep(step - 1); setNotice(''); }} />
+    <form method="post" onSubmit={lanjut}>
+      <div className="content report-stage" hidden={step !== 1}>
+        <LangkahPelaporan aktif={1} langkah={langkah} />
         <label>Nama Barang <i>*</i><input required name="barang" placeholder="Contoh: Dompet kulit coklat" /></label>
-        <fieldset><legend>Kategori <i>*</i></legend><div className="categories">{['Elektronik','Dompet/KTP','Kunci','Lainnya'].map(item => <button type="button" className={category === item ? 'selected' : ''} onClick={() => setCategory(item)} key={item}>{item}</button>)}</div></fieldset>
-        <label>Deskripsi Barang<textarea name="deskripsi" placeholder="Jelaskan ciri barang yang hilang" /></label>
-        <label>Merek dan tipe (tambahan)<input name="merek" placeholder="Opsional" /><small>Hanya untuk pencocokan, tidak ditampilkan ke publik.</small></label>
+        <KategoriPelaporan nilai={category} ubah={setCategory} />
+        <label>Deskripsi Barang <i>*</i><textarea name="deskripsi" placeholder="Jelaskan ciri barang yang hilang" /></label>
+        <label>Merek dan tipe <span className="report-optional">(opsional)</span><input name="merek" /><small>Informasi ini tidak ditampilkan ke publik.</small></label>
         <label>Tanggal kehilangan<input type="date" name="tanggal" /></label>
-        <label htmlFor="lost-photo-gallery">Foto Barang (opsional)<span className="upload">{photoPreview ? <><img className="lost-photo-preview" src={photoPreview} alt="Foto barang yang dipilih" /><span>Foto barang ditambahkan</span></> : <><img src={icons + '5590e.svg'} alt="" /><span>Tambah foto (opsional)</span></>}</span></label>
-        <input className="file" id="lost-photo-gallery" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => pilihFoto(e.target.files?.[0])} />
-        <input className="file" id="lost-photo-camera" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e => pilihFoto(e.target.files?.[0])} />
-        <div className="photo-actions"><label htmlFor="lost-photo-gallery"><img src={icons + 'f8b6d.svg'} alt="" />Dari Galeri</label><label htmlFor="lost-photo-camera"><img src={icons + '031e4.svg'} alt="" />Ambil Foto</label></div>
+        <FotoPelaporan id="lost-photo" foto={photo} ubah={pilihFoto} />
       </div>
-      {step === 2 && <div className="content">
-        <div className="progress"><div className="steps"><span>1</span><span className="active">2</span><span>3</span></div><strong>LANGKAH 2 DARI 3 - LOKASI YANG DILEWATI</strong></div>
+      {step === 2 && <div className="content report-stage">
+        <LangkahPelaporan aktif={2} langkah={langkah} />
         <p className="intro">Tambahkan semua tempat yang kamu lewati. Kamu bisa menambahkan lebih dari satu lokasi.</p>
         <img className="map" src={icons + 'map.png'} alt="Ilustrasi peta lokasi" />
-        <label htmlFor="location">Gedung / Area <i>*</i></label>
-        <div className="location-row"><input id="location" value={location} onChange={e => setLocation(e.target.value)} placeholder="Contoh: DSI Lantai 2" /><button type="button" onClick={() => { if (location.trim()) { setLocations([...locations, location.trim()]); setLocation(''); setNotice(''); } }}>Tambah Lokasi</button></div>
-        <div className="locations">{locations.map((item, index) => <button type="button" key={index} onClick={() => setLocations(locations.filter((_, i) => i !== index))} aria-label={'Hapus ' + item}>{item} ×</button>)}</div>
+        <PilihanLokasi nilai={location} ubah={nilai => { setLocation(nilai); setNotice(''); }} bolehLokasiLain />
+        {location === LOKASI_LAIN && <label>Nama lokasi <i>*</i><input value={customLocation} onChange={e => setCustomLocation(e.target.value)} placeholder="Contoh: DSI Lantai 2" /></label>}
+        <div className="location-row"><button type="button" disabled={!lokasiBaru} onClick={tambahLokasi}>Tambah Lokasi</button></div>
+        {locations.length > 0 && <div className="report-route">
+          <strong>Rute kehilangan</strong>
+          <ol>{locations.map(item => <li key={item}><span>{item}</span><button type="button" onClick={() => setLocations(daftar => daftar.filter(lokasi => lokasi !== item))} aria-label={'Hapus ' + item}>×</button></li>)}</ol>
+        </div>}
       </div>}
-      {step === 3 && <div className="content result">
-        <div className="progress"><div className="steps"><span>1</span><span>2</span><span className="active">3</span></div><strong>LANGKAH 3 DARI 3 - BARANG SERUPA</strong></div>
-        <BarangSerupa nama={report.barang} kategori={category} lokasi={locations} asal="uc05" sibuk={saving} onLanjut={() => formRef.current?.requestSubmit()} onPilih={() => setNotice('Pencatatan kecocokan belum tersedia.')} />
+      {step === 3 && <div className="content report-stage">
+        <LangkahPelaporan aktif={3} langkah={langkah} />
+        <BarangSerupa nama={report.barang} kategori={category} lokasi={locations} asal="uc05" sibuk={saving} onLanjut={id => { void simpan(id); }} />
       </div>}
-      {step === 4 && <div className="content result report-preview">
+      {step === 4 && <div className="content report-stage report-preview">
         <div className="success-ring"><div className="success-icon"><img src={icons + '24f50.svg'} alt="" /></div></div><h2 className="success-title">Laporan Kehilangan Berhasil Dibuat</h2><p className="intro success-title">Laporan kehilanganmu telah tersimpan. Pantau status laporan secara berkala.</p>
         <div className="summary"><strong>Ringkasan Laporan</strong><span className="status">Aktif</span><dl><dt>Nama Barang</dt><dd>{report.barang}</dd><dt>Kategori</dt><dd>{category}</dd><dt>Lokasi</dt><dd>{locations.join(', ')}</dd><dt className="summary-date">Tanggal kehilangan</dt><dd>{report.tanggal ? new Date(report.tanggal + 'T00:00:00Z').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '—'}</dd><dt>Nomor laporan</dt><dd className="report-number">{nomorLaporan}</dd></dl></div>
       </div>}
-      <div className={step === 4 ? 'actions success-actions' : 'actions'}>{notice && <p className="notice" role="status">{notice} {notice.startsWith('Silakan masuk') && <Link href="/masuk">Masuk</Link>}</p>}{step === 2 && <p className="hint">Selanjutnya memeriksa barang serupa sebelum laporan disimpan.</p>}{step < 3 ? <button type="submit" disabled={saving}>LANJUT</button> : step === 4 ? <><Link className="success-action-primary" href="/laporan">Lihat Laporan</Link><Link className="success-action-secondary" href="/">Kembali ke Beranda</Link></> : saving && <p className="hint">Menyimpan laporan...</p>}</div>
+      {(step !== 3 || notice) && <div className={step === 4 ? 'actions success-actions' : 'actions'}>
+        {notice && <p className="notice" role="status">{notice} {notice.startsWith('Silakan masuk') && <Link href="/masuk">Masuk</Link>}</p>}
+        {step < 3 && <TombolGerak type="submit" disabled={saving}>{step === 2 ? 'Periksa barang serupa' : 'Lanjut'}</TombolGerak>}
+        {step === 4 && <><Link className="success-action-primary" href="/laporan">Lihat Laporan</Link><Link className="success-action-secondary" href="/">Kembali ke Beranda</Link></>}
+      </div>}
     </form>
     <NavBawah aktif="Laporan" />
   </main>;

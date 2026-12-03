@@ -9,10 +9,14 @@ export function isSupabaseSiap() {
   return isKonfigurasiSupabaseSiap(url, kunci);
 }
 
-let klien: SupabaseClient | null = null;
+export const supabase = url && kunci && isSupabaseSiap() ? createClient(url, kunci, {
+  auth: {
+    detectSessionInUrl: (alamat, params) => !/^\/(?:lupa-kata-sandi|uc03)\/reset\/?$/.test(alamat.pathname)
+      && Boolean(params.access_token || params.error || params.error_description || params.error_code),
+  },
+}) : null;
 
 export function ambilKlienSupabase(): SupabaseClient {
-  if (!isSupabaseSiap()) throw new Error('Supabase belum dikonfigurasi. Isi NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY di .env.local.');
-  klien ??= createClient(url!, kunci!);
-  return klien;
+  if (!supabase) throw new Error('Koneksi FITS belum tersedia. Coba lagi nanti.');
+  return supabase;
 }

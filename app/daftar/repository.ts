@@ -6,7 +6,7 @@ import type { GalatIsian, HasilDaftar, IsianDaftar } from './types';
 
 export const PANJANG_MINIMAL_SANDI = 8;
 // Email ITS: berdomain its.ac.id, termasuk subdomainnya seperti student.its.ac.id (FR-01, UC-01/02/03).
-// Pola yang sama dipakai trigger buat_profil_uc01 di database/sql/uc01_daftar_akun.sql.
+// Login dan pemulihan juga dipakai akun petugas yang dibuat pengelola.
 const POLA_EMAIL_ITS = /^[^@\s]+@([a-z0-9-]+\.)*its\.ac\.id$/i;
 export const PESAN_EMAIL_ITS = 'FITS hanya menerima email ITS (berdomain its.ac.id, misalnya @student.its.ac.id).';
 const POLA_NRP = /^[0-9]{10}$/;
@@ -31,6 +31,9 @@ export function periksaIsian(isian: IsianDaftar): GalatIsian {
 
   if (!POLA_NRP.test(isian.nrp.trim())) galat.nrp = 'NRP harus 10 digit angka.';
   if (!isEmailITS(isian.email)) galat.email = PESAN_EMAIL_ITS;
+  else if (!galat.nrp && isian.email.trim().toLowerCase() !== `${isian.nrp.trim()}@student.its.ac.id`) {
+    galat.email = 'Gunakan email NRP@student.its.ac.id yang sesuai dengan NRP kamu.';
+  }
   if (!isKataSandiValid(isian.kataSandi, isian.ulangan)) {
     if (isian.kataSandi.length < PANJANG_MINIMAL_SANDI) {
       galat.kataSandi = `Kata sandi belum memenuhi ketentuan panjang minimal (${PANJANG_MINIMAL_SANDI} karakter).`;
@@ -68,7 +71,7 @@ export async function daftarAkun(isian: IsianDaftar): Promise<HasilDaftar> {
   if (emailTerpakai) {
     return { status: 'galat', pesan: 'NRP atau email ITS sudah digunakan oleh akun lain.', galat: { email: 'Email sudah digunakan.' } };
   }
-  if (error) return { status: 'galat', pesan: 'Pendaftaran gagal: ' + error.message };
+  if (error) return { status: 'galat', pesan: 'Akun belum berhasil dibuat. Periksa NRP dan email ITS, lalu coba lagi.' };
   return { status: 'berhasil', email };
 }
 

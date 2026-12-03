@@ -7,10 +7,11 @@ import type { HasilPerpanjang, LaporanPerpanjangan, PilihanDurasi } from './type
 export const DURASI_PERPANJANGAN = [7, 14, 30];
 
 export async function ambilLaporan(id: string): Promise<LaporanPerpanjangan | null | 'belum-masuk'> {
-  if (!supabase) return null;
+  if (!supabase) throw new Error('Laporan belum bisa dimuat.');
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return 'belum-masuk';
-  const { data } = await supabase.rpc('ambil_perpanjangan_uc10', { p_id: id });
+  const { data, error } = await supabase.rpc('ambil_perpanjangan_uc10', { p_id: id });
+  if (error) throw new Error('Laporan belum bisa dimuat.');
   return (data ?? null) as LaporanPerpanjangan | null;
 }
 

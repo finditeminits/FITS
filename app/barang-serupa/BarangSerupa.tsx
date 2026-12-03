@@ -3,51 +3,87 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { TombolGerak } from '../komponen/gerak';
 import { supabase } from '../supabase';
 
 type Hasil = { id: string; barang_kategori: string; lokasi: string; tanggal: string | null };
 
-export default function BarangSerupa({ nama, kategori, lokasi, asal, onLanjut, onPilih, sibuk = false }: {
+export default function BarangSerupa({ nama, kategori, lokasi, asal, onLanjut, sibuk = false }: {
   nama: string; kategori: string; lokasi: string[]; asal: 'uc05' | 'uc07';
-  onLanjut: () => void; onPilih: (id: string) => void;
+  onLanjut?: (idCocok?: string) => void;
   sibuk?: boolean;
 }) {
   const pathname = usePathname();
   const [hasil, setHasil] = useState<Hasil[]>([]);
-  const [pesan, setPesan] = useState('Mencari barang serupa...');
-  const [siap, setSiap] = useState(false);
+  const [status, setStatus] = useState<'mencari' | 'masuk' | 'gagal' | 'selesai'>('mencari');
+  const [percobaan, setPercobaan] = useState(0);
+  const [dipilih, setDipilih] = useState<string>();
   const lokasiKey = JSON.stringify(lokasi);
+  const jenisLaporan = asal === 'uc07' ? 'kehilangan' : 'temuan';
+  const laporanBaru = asal === 'uc07' ? 'temuan' : 'kehilangan';
 
   useEffect(() => {
     let aktif = true;
-    setSiap(false);
+    setStatus('mencari');
+    setHasil([]);
+    setDipilih(undefined);
     async function cari() {
-      if (!supabase) { setPesan('Koneksi Supabase belum dikonfigurasi.'); return; }
+      if (!supabase) { setStatus('gagal'); return; }
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { setPesan('Masuk terlebih dahulu untuk memeriksa barang serupa.'); return; }
+      if (!aktif) return;
+      if (!user) { setStatus('masuk'); return; }
       const { data, error } = await supabase.rpc('cari_laporan_serupa', {
         p_asal: asal, p_nama: nama, p_kategori: kategori, p_lokasi: JSON.parse(lokasiKey),
       });
       if (!aktif) return;
-      // Pencarian yang gagal tidak boleh menahan pelaporan: pengguna tetap bisa melanjutkan.
-      if (error) { setPesan('Pencarian barang serupa belum berhasil. Kamu tetap bisa melanjutkan pelaporan.'); setSiap(true); return; }
-      const ditemukan: Hasil[] = data || [];
-      setHasil(ditemukan);
-      setPesan(ditemukan.length ? '' : 'Belum ada barang serupa yang ditemukan.');
-      setSiap(true);
+      if (error) { setStatus('gagal'); return; }
+      setHasil(data ?? []);
+      setStatus('selesai');
     }
     void cari();
     return () => { aktif = false; };
-  }, [nama, kategori, lokasiKey, asal]);
+  }, [nama, kategori, lokasiKey, asal, percobaan]);
 
   return <div className="similar-results">
-    {pesan && <p className="intro" role="status">{pesan} {pesan.startsWith('Masuk terlebih dahulu') && <Link href={`/masuk?next=${encodeURIComponent(pathname)}`}>Masuk</Link>}</p>}
-    {hasil.map(item => <article className="similar-card" key={item.id}>
-      <div className="similar-photo" aria-label="Foto belum tersedia">▧</div>
-      <div className="similar-info"><div><strong>{item.barang_kategori}</strong><p>{item.lokasi}</p><p>{item.tanggal || 'Tanggal tidak tersedia'}</p></div>
-        <button type="button" disabled={sibuk} onClick={() => onPilih(item.id)}>Ini Barang yang Sama</button>
+    {onLanjut && <div className="similar-criteria">
+      <div><h2>Laporan {jenisLaporan} serupa</h2><p className="intro">Berdasarkan barang, kategori, dan lokasi yang kamu isi.</p></div>
+      <dl><dt>Nama barang</dt><dd>{nama}</dd><dt>Kategori</dt><dd>{kategori}</dd><dt>Lokasi</dt><dd>{lokasi.join(', ')}</dd></dl>
+    </div>}
+    {status === 'mencari' && <div className="similar-state" role="status">
+      <div className="similar-skeleton" aria-hidden="true"><span /><span /><span /></div>
+      <p>Mencari laporan {jenisLaporan} yang serupa…</p>
+    </div>}
+    {status === 'masuk' && <div className="similar-state" role="status">
+      <strong>Masuk untuk melihat hasil pencarian</strong>
+      <Link className="similar-link" href={`/masuk?next=${encodeURIComponent(pathname)}`}>Masuk ke FITS</Link>
+    </div>}
+    {status === 'gagal' && <div className="similar-state similar-error" role="status">
+      <strong>Pencarian belum berhasil</strong>
+      {onLanjut && supabase && <p>Kamu tetap bisa menyimpan laporanmu.</p>}
+      <button className="similar-link" type="button" disabled={sibuk} onClick={() => setPercobaan(n => n + 1)}>Coba lagi</button>
+    </div>}
+    {status === 'selesai' && (hasil.length
+      ? <p className="similar-count" role="status">{hasil.length} laporan {jenisLaporan} cocok dengan data pencarian.</p>
+      : <div className="similar-state" role="status">
+        <img src="/uc12/paket-cari.svg" alt="" />
+        <strong>Belum ada laporan {jenisLaporan} yang serupa.</strong>
+        {onLanjut && <p>Kamu bisa lanjut menyimpan laporanmu.</p>}
+      </div>)}
+    {hasil.map(item => <article className={`similar-card ${dipilih === item.id ? 'similar-selected' : ''}`} key={item.id}>
+      <div className="similar-photo"><img src="/uc08/no-photo.svg" alt="Foto belum tersedia" /></div>
+      <div className="similar-info"><strong>{item.barang_kategori}</strong>
+        <p>{asal === 'uc07' ? 'Lokasi kehilangan' : 'Lokasi penemuan'}: {item.lokasi}</p>
+        <p>{asal === 'uc07' ? 'Tanggal kehilangan' : 'Tanggal penemuan'}: {item.tanggal
+          ? new Date(item.tanggal + 'T00:00:00Z').toLocaleDateString('id-ID', { dateStyle: 'long', timeZone: 'UTC' })
+          : 'Belum diketahui'}</p>
+        {onLanjut && <button type="button" className="similar-link mt-2" aria-pressed={dipilih === item.id} disabled={sibuk}
+          onClick={() => setDipilih(dipilih === item.id ? undefined : item.id)}>
+          {dipilih === item.id ? 'Dipilih · Batalkan pilihan' : 'Ini barang yang sama'}
+        </button>}
       </div>
     </article>)}
-    <button className="similar-continue disabled:opacity-50" type="button" disabled={!siap || sibuk} onClick={onLanjut}>{sibuk ? 'MENYIMPAN...' : 'LANJUTKAN PELAPORAN'}</button>
+    {onLanjut && <TombolGerak className="similar-continue" type="button" disabled={!supabase || status === 'mencari' || status === 'masuk' || sibuk} onClick={() => onLanjut(dipilih)}>
+      {sibuk ? 'Menyimpan…' : dipilih ? (asal === 'uc05' ? 'Simpan dan buka pengajuan klaim' : 'Simpan dan beri tahu pemilik') : `Simpan laporan ${laporanBaru}`}
+    </TombolGerak>}
   </div>;
 }

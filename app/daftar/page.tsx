@@ -13,7 +13,7 @@ const KOSONG: IsianDaftar = { nama: '', nrp: '', email: '', kataSandi: '', ulang
 const KOLOM: { nama: NamaIsian; label: string; jenis: string; petunjuk: string; auto: string }[] = [
   { nama: 'nama', label: 'Nama', jenis: 'text', petunjuk: 'Masukkan nama lengkap', auto: 'name' },
   { nama: 'nrp', label: 'NRP', jenis: 'text', petunjuk: 'Masukkan NRP (10 digit)', auto: 'off' },
-  { nama: 'email', label: 'Email ITS', jenis: 'email', petunjuk: 'nama@student.its.ac.id', auto: 'email' },
+  { nama: 'email', label: 'Email ITS', jenis: 'email', petunjuk: 'NRP@student.its.ac.id', auto: 'email' },
 ];
 
 export default function DaftarAkun() {
@@ -55,10 +55,10 @@ export default function DaftarAkun() {
       <div className="flex flex-col items-center gap-1.5 pt-0 pb-1 text-center [&_h2]:mt-1.5 [&_h2]:mb-0 [&_h2]:text-xl [&_h2]:text-[#073a75] [&_p]:m-0 [&_p]:text-xs [&_p]:leading-[18px] [&_p]:text-gray-500">
         <div className="grid h-[60px] w-24 place-items-center rounded-lg border border-[#dde1e7] bg-white text-[30px] font-extrabold text-[#073a75]">FITS</div>
         <h2>Buat Akun FITS</h2>
-        <p>Daftar menggunakan identitas dan email ITS untuk mulai menggunakan FITS.</p>
+        <p>Daftar dengan NRP dan email mahasiswa ITS yang sesuai.</p>
       </div>
 
-      <form className="flex !flex-none flex-col gap-3 rounded-xl border border-[#dde1e7] bg-white p-5 [&_label]:flex [&_label]:flex-col [&_label]:gap-1.5 [&_label]:text-[13px] [&_label]:font-semibold [&_input]:box-border [&_input]:!h-11 [&_input]:w-full [&_input]:!rounded-lg [&_input]:border [&_input]:!border-[#dde1e7] [&_input]:!bg-white [&_input]:px-3 [&_input]:!text-sm [&_small]:text-[11px] [&_small]:font-medium [&_small]:text-red-600" onSubmit={kirim} noValidate>
+      <form method="post" className="flex !flex-none flex-col gap-3 rounded-xl border border-[#dde1e7] bg-white p-5 [&_label]:flex [&_label]:flex-col [&_label]:gap-1.5 [&_label]:text-[13px] [&_label]:font-semibold [&_input]:box-border [&_input]:!h-11 [&_input]:w-full [&_input]:!rounded-lg [&_input]:border [&_input]:!border-[#dde1e7] [&_input]:!bg-white [&_input]:px-3 [&_input]:!text-sm [&_small]:text-[11px] [&_small]:font-medium [&_small]:text-red-600" onSubmit={kirim} noValidate>
         {pesan && <p className="m-0 rounded-lg bg-red-50 px-3 py-2.5 text-xs text-red-700" role="alert">{pesan}</p>}
         {KOLOM.map((k) => <label key={k.nama} className={galat[k.nama] ? '[&_input]:!border-red-600 [&_input]:!bg-red-50' : ''}>
           <span>{k.label} <span className="text-red-600">*</span></span>

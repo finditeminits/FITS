@@ -66,7 +66,7 @@ function LupaKataSandi() {
         {pesanUlang && <p className="m-0 text-xs text-gray-600" role="status">{pesanUlang}</p>}
         <button type="button" className={TOMBOL_KEDUA} onClick={kirimUlang} disabled={proses}>{proses ? 'Mengirim...' : 'Kirim Ulang'}</button>
         <Link className={TAUTAN_LOGIN} href="/masuk">Kembali ke Login</Link>
-      </div> : <form noValidate onSubmit={kirim} className={KARTU_FORM}>
+      </div> : <form method="post" noValidate onSubmit={kirim} className={KARTU_FORM}>
         <label className={galat ? '[&_input]:!border-red-600 [&_input]:!bg-red-50' : ''}>
           <span>Email ITS <span className="text-red-600">*</span></span>
           <input type="email" name="email" autoComplete="email" placeholder="nama@student.its.ac.id" value={email} onChange={(e) => setEmail(e.target.value)} />

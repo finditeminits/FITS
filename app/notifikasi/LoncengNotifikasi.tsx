@@ -14,8 +14,13 @@ export function LoncengNotifikasi() {
     const muat = () => { void hitungBelumDibacaAkun().then((n) => { if (aktif) setBelumDibaca(n); }); };
     muat();
     // Jumlah ikut berubah saat akun masuk atau keluar.
-    const langganan = supabase?.auth.onAuthStateChange(() => muat());
-    return () => { aktif = false; langganan?.data.subscription.unsubscribe(); };
+    const langganan = supabase?.auth.onAuthStateChange(() => { window.setTimeout(() => { if (aktif) muat(); }, 0); });
+    window.addEventListener('focus', muat);
+    return () => {
+      aktif = false;
+      window.removeEventListener('focus', muat);
+      langganan?.data.subscription.unsubscribe();
+    };
   }, []);
 
   const label = belumDibaca > 0 ? `Notifikasi, ${belumDibaca} belum dibaca` : 'Notifikasi';

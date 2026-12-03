@@ -71,7 +71,7 @@ function Login() {
   return <main className="view-phone login-page">
     <header className="view-header"><Link href="/" aria-label="Kembali"><img src="/uc02/5ce6a.svg" alt="" /></Link><h1>Masuk ke Akun FITS</h1></header>
     <section className="login-content"><div className="login-intro"><div className="fits-logo">FITS</div><h2>Selamat Datang di FITS</h2><p>Masuk untuk menemukan atau melaporkan barang di lingkungan ITS.</p></div>
-      <form className="login-card" onSubmit={submit} noValidate>
+      <form method="post" className="login-card" onSubmit={submit} noValidate>
         {pesan && <p className={'login-message ' + (pesan.nada === 'galat' ? 'rounded-lg bg-red-50 px-3 py-2.5 !text-red-700' : 'rounded-lg bg-[#edf3fa] px-3 py-2.5')} role={pesan.nada === 'galat' ? 'alert' : 'status'}>{pesan.teks}</p>}
         {emailVerifikasi && <button type="button" className="h-11 cursor-pointer rounded-lg border border-[#073a75] bg-white text-[13px] font-bold text-[#073a75] disabled:opacity-60" onClick={kirimUlang} disabled={proses}>Kirim Ulang Tautan Verifikasi</button>}
         <label className={galat.identitas ? '[&_input]:!border-red-600 [&_input]:!bg-red-50' : ''}>Email ITS atau NRP
