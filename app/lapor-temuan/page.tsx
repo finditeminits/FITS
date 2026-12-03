@@ -4,9 +4,12 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import BarangSerupa from '../barang-serupa/BarangSerupa';
 import { NavBawah } from '../komponen/umum';
+import { PilihanLokasi } from '../komponen/pilihan-lokasi';
+import { FotoPelaporan, JENIS_FOTO, KategoriPelaporan, KepalaPelaporan, LangkahPelaporan } from '../komponen/form-pelaporan';
+import { TombolGerak } from '../komponen/gerak';
 import { supabase } from '../supabase';
 
-const categories = ['Elektronik', 'Dompet/KTP', 'Kunci', 'Lainnya'];
+const langkah = ['Data barang', 'Lokasi penemuan', 'Pertanyaan verifikasi'];
 
 export default function LaporTemuan() {
   const [step, setStep] = useState(1);
@@ -20,40 +23,63 @@ export default function LaporTemuan() {
   const [questions, setQuestions] = useState(['', '']);
   const [answers, setAnswers] = useState(['', '']);
   const [notice, setNotice] = useState('');
-  const [lokasiOptions, setLokasiOptions] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const [laporanBerjalan, setLaporanBerjalan] = useState<string | null>(null);
   const [saved, setSaved] = useState<{nomor_laporan: string; pos_nama: string; batas_penyerahan: string} | null>(null);
 
   useEffect(() => {
-    async function load() {
-      if (!supabase) return;
-      const { data, error } = await supabase.from('lokasi').select('nama').order('nama');
-      if (!error && data) setLokasiOptions(data.map(item => item.nama));
+    const klien = supabase;
+    if (!klien) return;
+    let aktif = true;
+    async function periksaLaporanBerjalan() {
+      if (!klien) return;
+      const { data: { user } } = await klien.auth.getUser();
+      if (!user || !aktif) return;
+      const { data } = await klien.from('laporan_temuan').select('id').eq('id_pembuat', user.id)
+        .eq('status_laporan', 'Menunggu Penyerahan').limit(1).maybeSingle();
+      if (aktif && data?.id) setLaporanBerjalan(data.id);
     }
-    void load();
+    void periksaLaporanBerjalan();
+    return () => { aktif = false; };
   }, []);
 
-  async function simpan() {
-    if (saving || !supabase || !photo) return;
+  function pilihFoto(file: File | null) {
+    if (file && (!JENIS_FOTO.includes(file.type) || file.size > 5 * 1024 * 1024)) {
+      setNotice('Pilih foto JPG, PNG, atau WebP dengan ukuran maksimal 5 MB.');
+      return;
+    }
+    setPhoto(file);
+    setNotice('');
+  }
+
+  async function simpan(idKehilangan?: string) {
+    if (saving || laporanBerjalan || !supabase || !photo) return;
     setSaving(true); setNotice('');
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) { setSaving(false); setNotice('Masuk dahulu untuk menyimpan laporan.'); return; }
-    if (!['image/jpeg','image/png','image/webp'].includes(photo.type) || photo.size > 5 * 1024 * 1024) {
-      setSaving(false); setNotice('Foto harus JPG, PNG, atau WebP dan maksimal 5 MB.'); return;
-    }
     const ext = photo.type === 'image/png' ? 'png' : photo.type === 'image/webp' ? 'webp' : 'jpg';
     const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
     const upload = await supabase.storage.from('foto-temuan').upload(path, photo, { contentType: photo.type });
-    if (upload.error) { setSaving(false); setNotice('Foto belum berhasil diunggah. Periksa Storage dan coba lagi.'); return; }
-    const { data, error } = await supabase.rpc('buat_laporan_temuan_uc07', {
+    if (upload.error) { setSaving(false); setNotice('Foto belum berhasil diunggah. Coba simpan lagi.'); return; }
+    const argumen = {
       p_barang_nama: name, p_barang_kategori: category, p_deskripsi: description,
       p_barang_merek: brand, p_lokasi: location, p_tanggal_penemuan: date || null,
       p_foto_path: path, p_pertanyaan: questions, p_jawaban: answers,
-    }).single();
+    };
+    const { data, error } = await (idKehilangan
+      ? supabase.rpc('simpan_temuan_cocok_uc07', { ...argumen, p_id_kehilangan: idKehilangan })
+      : supabase.rpc('buat_laporan_temuan_uc07', argumen)).single();
     if (error || !data) {
       const { error: cleanupError } = await supabase.storage.from('foto-temuan').remove([path]);
       setSaving(false);
-      setNotice(cleanupError ? 'Laporan gagal disimpan dan foto belum dapat dibersihkan. Hubungi pengelola.' : 'Laporan gagal disimpan. Pastikan data lengkap dan tidak ada laporan yang masih menunggu penyerahan.');
+      if (cleanupError) console.warn('Pembersihan foto temuan gagal.', cleanupError.name);
+      if (error?.code === '23505' && error.message.includes('laporan_temuan_satu_menunggu_per_pengguna')) {
+        setNotice('Kamu masih punya laporan temuan yang menunggu penyerahan.');
+      } else if (idKehilangan) {
+        setNotice('Kecocokan belum tersimpan. Coba lagi atau batalkan pilihan untuk melapor tanpa kecocokan.');
+      } else {
+        setNotice('Laporan temuan belum tersimpan. Coba simpan lagi.');
+      }
       return;
     }
     setSaved(data as {nomor_laporan: string; pos_nama: string; batas_penyerahan: string});
@@ -62,6 +88,7 @@ export default function LaporTemuan() {
 
   function lanjut(event: FormEvent) {
     event.preventDefault();
+    if (laporanBerjalan || step >= 4) return;
     if (step === 1 && (!name.trim() || !category || !photo || !date)) { setNotice('Lengkapi nama barang, kategori, foto, dan tanggal penemuan.'); return; }
     if (step === 2 && !location.trim()) { setNotice('Pilih lokasi penemuan.'); return; }
     if (step === 3 && [...questions, ...answers].some(value => !value.trim())) { setNotice('Lengkapi dua pertanyaan dan jawabannya.'); return; }
@@ -70,26 +97,60 @@ export default function LaporTemuan() {
   function ubah(values: string[], set: (next: string[]) => void, index: number, value: string) {
     const next = [...values]; next[index] = value; set(next);
   }
-  return <main className="phone">
-    <header>{step === 1 || step === 5 ? <Link className="back" href="/" aria-label="Kembali ke beranda"><img src="/icons/5ce6a.svg" alt="" /></Link> : <button className="back" type="button" aria-label="Kembali" disabled={saving} onClick={() => { setStep(step - 1); setNotice(''); }}><img src="/icons/5ce6a.svg" alt="" /></button>}<h1>{step === 4 ? 'Barang Serupa' : step === 5 ? 'Laporan Berhasil' : 'Lapor Temuan'}</h1></header>
-    <form onSubmit={lanjut}>
-      {step < 4 && <div className="content">
-        <div className="progress"><div className="steps">{[1,2,3].map(n => <span key={n} className={step === n ? 'active' : ''}>{n}</span>)}</div><strong>LANGKAH {step} DARI 3 - {step === 1 ? 'DATA BARANG' : step === 2 ? 'LOKASI PENEMUAN' : 'PERTANYAAN VERIFIKASI'}</strong></div>
+  if (laporanBerjalan) return <main className="phone report-flow">
+    <KepalaPelaporan judul="Lapor Temuan" langkah={1} />
+    <section className="content report-stage">
+      <div className="similar-state">
+        <strong>Masih ada barang yang menunggu penyerahan</strong>
+        <p>Serahkan barang dari laporan yang sedang berjalan sebelum membuat laporan temuan baru.</p>
+        <Link className="similar-link" href={`/laporan/${laporanBerjalan}?jenis=Temuan`}>Lihat laporan yang berjalan</Link>
+      </div>
+    </section>
+    <NavBawah aktif="Laporan" />
+  </main>;
+
+  return <main className="phone report-flow">
+    <KepalaPelaporan judul={step === 4 ? 'Barang Serupa' : step === 5 ? 'Laporan Berhasil' : 'Lapor Temuan'}
+      langkah={step} sibuk={saving} kembali={step === 1 || step === 5 ? undefined : () => { setStep(step - 1); setNotice(''); }} />
+    <form method="post" onSubmit={lanjut}>
+      {step < 4 && <div className="content report-stage" key={step}>
+        <LangkahPelaporan aktif={step} langkah={langkah} />
         {step === 1 && <>
-          <label>Nama Barang <i>*</i><input value={name} onChange={e => setName(e.target.value)} placeholder="Nama barang" /></label>
-          <fieldset><legend>Kategori <i>*</i></legend><div className="categories">{categories.map(item => <button type="button" key={item} className={category === item ? 'selected' : ''} onClick={() => setCategory(item)}>{item}</button>)}</div></fieldset>
-          <label>Deskripsi Barang<textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Deskripsi barang" /></label>
-          <label>Merek dan Tipe (tambahan)<input value={brand} onChange={e => setBrand(e.target.value)} placeholder="Opsional" /><small>Hanya untuk pencocokan, tidak ditampilkan ke publik.</small></label>
-          <label>Foto Barang <i>*</i><span className="upload">{photo ? photo.name : 'Tambah foto barang'}</span><input className="file" id="found-photo" type="file" accept="image/*" onChange={e => setPhoto(e.target.files?.[0] || null)} /></label>
-          <div className="photo-actions"><label htmlFor="found-photo">Dari Galeri</label><label htmlFor="found-photo">Ambil Foto</label></div>
-          <label>Tanggal penemuan<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
+          <label>Nama barang <i>*</i><input value={name} onChange={e => setName(e.target.value)} placeholder="Contoh: Dompet kulit coklat" /></label>
+          <KategoriPelaporan nilai={category} ubah={setCategory} />
+          <label>Deskripsi barang<textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Jelaskan ciri barang yang kamu temukan" /></label>
+          <label>Merek dan tipe <span className="report-optional">(opsional)</span><input value={brand} onChange={e => setBrand(e.target.value)} /><small>Informasi ini tidak ditampilkan ke publik.</small></label>
+          <FotoPelaporan id="found-photo" foto={photo} ubah={pilihFoto} wajib />
+          <label>Tanggal penemuan <i>*</i><input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
         </>}
-        {step === 2 && <><p className="intro">Pilih satu lokasi tempat barang ditemukan di lingkungan kampus ITS.</p><img className="map" src="/uc07/ef45d.png" alt="Peta lokasi" /><label>Gedung / Area <i>*</i><select value={location} onChange={e => setLocation(e.target.value)}><option value="">Pilih lokasi</option>{lokasiOptions.map(x => <option key={x} value={x}>{x}</option>)}</select></label><p className="hint">Pastikan lokasi sesuai dengan tempat kamu menemukan barang, bukan lokasi penyerahan.</p></>}
-        {step === 3 && <><h2 className="text-sm font-bold text-[#073a75]">PERTANYAAN VERIFIKASI</h2><p className="intro">Buat dua pertanyaan dan jawaban untuk membantu petugas memverifikasi kepemilikan barang.</p>{[0,1].map(i => <div key={i} className="summary"><strong>Pertanyaan {i + 1}</strong><label>Pertanyaan <i>*</i><input value={questions[i]} onChange={e => ubah(questions, setQuestions, i, e.target.value)} /></label><label>Jawaban <i>*</i><input value={answers[i]} onChange={e => ubah(answers, setAnswers, i, e.target.value)} /></label></div>)}<p className="hint">Dua pertanyaan dan jawaban wajib diisi. Jawaban bersifat privat.</p></>}
+        {step === 2 && <><p className="intro">Pilih gedung atau area tempat kamu menemukan barang.</p><img className="map" src="/uc07/ef45d.png" alt="Ilustrasi peta lokasi" /><PilihanLokasi nilai={location} ubah={nilai => { setLocation(nilai); setNotice(''); }} /></>}
+        {step === 3 && <>
+          <p className="intro">Buat dua pertanyaan tentang ciri barang yang hanya diketahui pemiliknya. Jawaban tidak ditampilkan ke publik.</p>
+          {[0,1].map(i => <fieldset key={i} className="summary report-question">
+            <legend>Pertanyaan {i + 1}</legend>
+            <label>Pertanyaan <i>*</i><input value={questions[i]} onChange={e => ubah(questions, setQuestions, i, e.target.value)}
+              placeholder={i === 0 ? 'Contoh: Apa warna bagian dalam dompet?' : undefined} /></label>
+            <label>Jawaban <i>*</i><input value={answers[i]} onChange={e => ubah(answers, setAnswers, i, e.target.value)} /></label>
+          </fieldset>)}
+        </>}
       </div>}
-      {step === 4 && <div className="content"><BarangSerupa nama={name} kategori={category} lokasi={[location]} asal="uc07" onLanjut={() => { void simpan(); }} onPilih={() => setNotice('Pencatatan kecocokan belum tersedia.')} /></div>}
-      {step === 5 && saved && <div className="content result report-preview"><div className="success-ring"><div className="success-icon"><img src="/icons/24f50.svg" alt="" /></div></div><h2 className="success-title">Laporan Temuan Berhasil Dibuat</h2><div className="summary"><strong>Ringkasan Laporan</strong><span className="status">Menunggu Penyerahan</span><dl><dt>Nama barang</dt><dd>{name}</dd><dt>Nomor laporan</dt><dd>{saved.nomor_laporan}</dd><dt>Pertanyaan verifikasi</dt><dd>Draf</dd><dt>Pos Drop-off</dt><dd>{saved.pos_nama}</dd><dt>Batas penyerahan</dt><dd>{new Date(saved.batas_penyerahan).toLocaleString('id-ID', {timeZone:'Asia/Jakarta'})} WIB</dd></dl></div><Link href="/">Kembali ke Beranda</Link></div>}
-      <div className="actions">{notice && <p className="notice" role="status">{notice}</p>}{step < 4 && <button type="submit">LANJUT</button>}</div>
+      {step === 4 && <div className="content report-stage">
+        <BarangSerupa nama={name} kategori={category} lokasi={[location]} asal="uc07" sibuk={saving} onLanjut={id => { void simpan(id); }} />
+      </div>}
+      {step === 5 && saved && <>
+        <div className="content report-stage report-preview">
+          <div className="success-ring"><div className="success-icon"><img src="/icons/24f50.svg" alt="" /></div></div>
+          <h2 className="success-title">Laporan Temuan Berhasil Dibuat</h2>
+          <p className="intro success-title">Serahkan barang ke pos yang ditentukan sebelum batas penyerahan.</p>
+          <div className="summary">
+            <strong>Ringkasan Laporan</strong><span className="status report-pending">Menunggu Penyerahan</span>
+            <dl><dt>Nama barang</dt><dd>{name}</dd><dt>Nomor laporan</dt><dd className="report-number">{saved.nomor_laporan}</dd></dl>
+            <dl className="report-handover"><dt>Pos penyerahan</dt><dd>{saved.pos_nama}</dd><dt>Batas penyerahan</dt><dd>{new Date(saved.batas_penyerahan).toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta' })} WIB</dd></dl>
+          </div>
+        </div>
+        <div className="actions success-actions"><Link className="success-action-primary" href="/laporan">Lihat Laporan</Link><Link className="success-action-secondary" href="/">Kembali ke Beranda</Link></div>
+      </>}
+      {(notice || step < 4) && <div className="actions">{notice && <p className="notice" role="status">{notice}</p>}{step < 4 && <TombolGerak type="submit">{step === 3 ? 'Periksa barang serupa' : 'Lanjut'}</TombolGerak>}</div>}
     </form>
     <NavBawah aktif="Laporan" />
   </main>;

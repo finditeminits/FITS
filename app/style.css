@@ -193,24 +193,10 @@ nav .current {
   @apply flex gap-[8px] mt-[-10px];
 }
 
-.location-row input {
-  @apply min-w-[0];
-}
-
 .location-row button {
-  @apply mt-[5px] [border:0];
+  @apply mt-[5px] min-h-[36px] [border:0];
   @apply rounded-[12px] [background:var(--color-fits-navy)] text-white text-[12px];
-  @apply font-bold py-0 px-[12px] whitespace-nowrap;
-}
-
-.locations {
-  @apply flex gap-[8px] flex-wrap;
-}
-
-.locations button {
-  @apply [border:1px_solid_#bed0e4];
-  @apply rounded-[30px] py-[8px] px-[12px] [background:#edf3fa] text-fits-navy font-semibold;
-  @apply text-[12px];
+  @apply font-bold py-0 px-[12px] whitespace-nowrap disabled:opacity-50;
 }
 
 .result {
@@ -299,10 +285,6 @@ nav .current {
 
 .report-preview .summary dd {
   @apply font-semibold leading-[19px];
-}
-
-.upload .lost-photo-preview {
-  @apply w-[48px] h-[48px] object-cover rounded-[8px] mr-[12px];
 }
 
 .report-preview .summary-date {

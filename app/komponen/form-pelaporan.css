@@ -1,0 +1,261 @@
+@reference "../tailwind.css";
+
+.report-flow {
+  --report-nav: 0px;
+  @apply w-full max-w-[420px] min-h-dvh;
+}
+
+.report-flow:has(> nav) {
+  --report-nav: calc(62px + env(safe-area-inset-bottom));
+}
+
+.report-flow .report-header {
+  @apply h-auto min-h-[74px] shrink-0 gap-2.5 px-4 py-4;
+  padding-top: max(16px, env(safe-area-inset-top));
+}
+
+.report-header .back {
+  @apply grid size-10 shrink-0 place-items-center rounded-xl text-white hover:bg-white/10 disabled:opacity-50;
+}
+
+.report-header h1 {
+  @apply text-[clamp(1.15rem,5vw,1.375rem)] font-bold leading-tight outline-none;
+}
+
+.report-flow .content {
+  @apply gap-2.5 px-5 pt-4 pb-5;
+}
+
+.report-stage:not([hidden]) {
+  animation: report-stage-in 220ms ease-out both;
+}
+
+.report-progress {
+  @apply mb-1 rounded-[14px] border border-fits-line bg-white px-3.5 pt-3 pb-2.5;
+}
+
+.report-progress .steps {
+  @apply mx-4 mb-2 list-none p-0;
+}
+
+.report-progress .steps li {
+  @apply relative;
+}
+
+.report-progress .steps span {
+  @apply border-fits-line;
+}
+
+.report-progress .steps .active {
+  @apply border-fits-yellow ring-2 ring-fits-yellow/25;
+}
+
+.report-progress .step-done {
+  @apply border-fits-navy bg-fits-navy text-white;
+}
+
+.report-progress strong {
+  @apply text-sm leading-tight;
+}
+
+.report-progress small {
+  @apply mt-0.5 text-[11px];
+}
+
+.report-flow label, .report-flow legend {
+  @apply leading-[1.45];
+}
+
+.report-flow input:not(.file),
+.report-flow select {
+  @apply min-h-11 text-base font-normal;
+}
+
+.report-flow textarea {
+  @apply min-h-14 text-base font-normal;
+}
+
+.report-flow input:not(.file),
+.report-flow select,
+.report-flow textarea,
+.report-flow button,
+.report-flow a {
+  @apply transition-colors duration-150;
+}
+
+.report-flow :is(input, select, textarea):focus {
+  @apply border-fits-navy outline-none ring-2 ring-fits-navy/15;
+}
+
+.report-flow :is(a, button):focus-visible {
+  @apply outline-2 outline-offset-2 outline-fits-navy;
+}
+
+.report-flow .report-header .back:focus-visible {
+  @apply outline-white;
+}
+
+.report-flow .categories {
+  @apply gap-2;
+}
+
+.report-flow .categories button {
+  @apply min-h-9 rounded-lg hover:border-fits-navy active:bg-fits-navy/10;
+}
+
+.report-optional {
+  @apply font-normal text-fits-muted;
+}
+
+.report-photo-picker {
+  @apply w-full min-w-0;
+}
+
+.report-photo-picker .upload {
+  @apply mt-0 min-h-[74px] w-full gap-3 px-3 text-left text-fits-navy hover:border-fits-navy hover:bg-fits-navy/5;
+}
+
+.report-photo-picker .upload img {
+  @apply size-7 shrink-0;
+}
+
+.report-photo-picker small {
+  @apply mt-0.5 text-[11px];
+}
+
+.report-photo-picker .photo-actions {
+  @apply mt-2 gap-2;
+}
+
+.report-photo-picker .photo-actions button {
+  @apply flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-fits-navy bg-white px-2 text-xs font-bold text-fits-navy hover:bg-fits-navy/5;
+}
+
+.report-photo-picker .photo-actions button:last-child {
+  @apply bg-fits-navy text-white hover:bg-[#092d56];
+}
+
+.report-photo-preview {
+  @apply flex min-h-[74px] items-center gap-2.5 rounded-xl border border-fits-line bg-white p-2.5;
+}
+
+.report-photo-preview img {
+  @apply size-12 shrink-0 rounded-lg object-cover;
+}
+
+.report-photo-preview span {
+  @apply min-w-0 flex-1 truncate text-xs font-semibold;
+}
+
+.report-remove-photo {
+  @apply min-h-9 rounded-lg border-0 bg-transparent px-2 text-xs font-semibold text-red-700 hover:bg-red-50;
+}
+
+.report-flow .map {
+  @apply h-36;
+}
+
+.report-route {
+  @apply rounded-xl border border-fits-line bg-white p-3.5 text-sm;
+}
+
+.report-route ol {
+  @apply m-0 mt-1 pl-5 marker:font-semibold marker:text-fits-navy;
+}
+
+.report-route li {
+  @apply relative min-h-9 py-2.5 pr-10 text-xs;
+}
+
+.report-route li + li {
+  @apply border-t border-fits-line;
+}
+
+.report-route li button {
+  @apply absolute right-0 top-0 grid size-9 place-items-center rounded-lg border-0 bg-transparent text-lg text-fits-muted hover:bg-fits-navy/5 hover:text-fits-navy;
+}
+
+.report-flow .report-question {
+  @apply mt-1 grid min-w-0 gap-2.5 pt-2 [border-style:solid];
+}
+
+.report-question legend {
+  @apply px-1.5 text-fits-navy;
+}
+
+.report-flow .actions {
+  @apply sticky z-20 px-5 py-2.5;
+  bottom: var(--report-nav);
+  box-shadow: 0 -4px 16px rgb(31 41 55 / 5%);
+}
+
+.report-flow .actions :is(button, .success-action-primary, .success-action-secondary) {
+  @apply text-sm;
+}
+
+.report-flow :is(.actions button, .success-action-primary, .similar-continue):hover:not(:disabled) {
+  @apply bg-[#f7be19];
+}
+
+.report-flow > nav {
+  @apply sticky bottom-0 z-30;
+  height: var(--report-nav);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.report-flow > nav a:hover {
+  @apply bg-fits-navy/5;
+}
+
+.report-flow .notice {
+  @apply rounded-lg border border-red-200 bg-red-50 px-3 py-2 leading-relaxed text-red-800;
+}
+
+.report-flow .report-preview {
+  @apply pt-6;
+}
+
+.report-flow .report-preview > .summary {
+  @apply [overflow-wrap:anywhere];
+}
+
+.report-flow .report-pending {
+  @apply bg-amber-100 text-amber-900;
+}
+
+.report-flow .report-handover {
+  @apply mt-3 rounded-lg bg-fits-navy/5 p-3 text-fits-navy;
+}
+
+.report-handover dt:first-child {
+  @apply mt-0;
+}
+
+@keyframes report-stage-in {
+  from { opacity: .75; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (min-width: 600px) {
+  .report-flow {
+    @apply my-4 rounded-2xl shadow-lg ring-1 ring-fits-navy/10;
+    min-height: calc(100dvh - 32px);
+  }
+
+  .report-flow .report-header {
+    @apply rounded-t-2xl;
+  }
+
+  .report-flow > nav,
+  .report-flow:not(:has(> nav)) .actions {
+    @apply rounded-b-2xl;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .report-flow *,
+  .report-stage:not([hidden]) {
+    animation: none;
+    transition: none;
+  }
+}

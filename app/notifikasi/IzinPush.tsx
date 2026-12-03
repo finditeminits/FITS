@@ -30,18 +30,22 @@ export default function IzinPush() {
   const [aktif, setAktif] = useState(false);
   const [sibuk, setSibuk] = useState(false);
   const [pesan, setPesan] = useState('');
+  const [keadaan, setKeadaan] = useState<'memuat' | 'siap' | 'gagal' | 'tidak-didukung'>('memuat');
+  const [percobaan, setPercobaan] = useState(0);
 
   useEffect(() => {
     let terpasang = true;
     void siapkanPush().then(async (hasil) => {
-      if (!hasil) return;
+      if (!terpasang) return;
+      if (!hasil) { setKeadaan('tidak-didukung'); return; }
       const langganan = await hasil.pendaftaran.pushManager.getSubscription();
       if (!terpasang) return;
       setPengaturan(hasil);
       setAktif(Notification.permission === 'granted' && !!langganan);
-    }).catch(() => {});
+      setKeadaan('siap');
+    }).catch(() => { if (terpasang) setKeadaan('gagal'); });
     return () => { terpasang = false; };
-  }, []);
+  }, [percobaan]);
 
   async function ubahIzin() {
     if (!pengaturan || sibuk) return;
@@ -52,7 +56,7 @@ export default function IzinPush() {
         await nonaktifkanPush();
         setAktif(false);
       } else {
-        if (await Notification.requestPermission() !== 'granted') {
+        if (Notification.permission !== 'granted' && await Notification.requestPermission() !== 'granted') {
           setPesan('Izinkan notifikasi FITS dari pengaturan browser untuk mengaktifkannya.');
           return;
         }
@@ -67,7 +71,17 @@ export default function IzinPush() {
     }
   }
 
-  if (!pengaturan) return null;
+  if (keadaan === 'tidak-didukung') return <p className="text-xs leading-5 text-gray-600">
+    Notifikasi perangkat tidak tersedia di sini. Di iPhone atau iPad, tambahkan FITS ke layar utama lalu buka dari ikonnya.
+  </p>;
+  if (keadaan === 'memuat') return <p role="status" className="text-xs text-gray-600">Memeriksa dukungan notifikasi perangkat…</p>;
+  if (keadaan === 'gagal') return <div className="text-xs text-[#073a75]" role="status">
+    <p>Pengaturan notifikasi perangkat belum bisa dimuat.</p>
+    <button type="button" className="border-0 bg-transparent p-0 font-bold text-inherit underline" onClick={() => {
+      setKeadaan('memuat');
+      setPercobaan(n => n + 1);
+    }}>Coba lagi</button>
+  </div>;
   return <div className="py-2 text-xs text-[#073a75]">
     <button type="button" onClick={ubahIzin} disabled={sibuk} className="cursor-pointer border-0 bg-transparent p-0 text-left font-bold text-inherit underline disabled:cursor-wait">
       {sibuk ? 'Menyimpan…' : aktif ? 'Nonaktifkan notifikasi perangkat' : 'Aktifkan notifikasi perangkat'}

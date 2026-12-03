@@ -35,6 +35,11 @@ function periksa<T>(hasil: { data: T | null; error: { message: string } | null }
   return hasil.data as T;
 }
 
+export async function ambilDaftarLokasi(klien: SupabaseClient) {
+  const daftar = periksa(await klien.from('lokasi').select('nama').order('nama')) as { nama: string }[];
+  return daftar.map(lokasi => lokasi.nama);
+}
+
 // Daftar temuan dapat dibaca publik; klaim harus menggunakan akun yang masuk.
 export class RepositoriSupabase implements RepositoriFits {
   constructor(private klien: SupabaseClient) {}
@@ -56,8 +61,7 @@ export class RepositoriSupabase implements RepositoriFits {
   }
 
   async ambilLokasi() {
-    const daftar = periksa(await this.klien.from('lokasi').select('nama').order('nama')) as { nama: string }[];
-    return daftar.map(x => x.nama);
+    return ambilDaftarLokasi(this.klien);
   }
 
   async ambilLaporanPublik(idLaporan: string) {

@@ -4,8 +4,8 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
-import { alamatFoto, ambilDetailLaporan, isKadaluarsa, isMendekatiKadaluarsa, tanggal, waktu, warnaStatus } from '../repository';
-import type { DetailLaporan, Hasil, JenisLaporan } from '../types';
+import { alamatFoto, ambilDetailLaporan, ambilLaporanTerkait, isKadaluarsa, isMendekatiKadaluarsa, tanggal, waktu, warnaStatus } from '../repository';
+import type { DetailLaporan, Hasil, JenisLaporan, LaporanTerkait } from '../types';
 
 function Detail() {
   const { id } = useParams<{ id: string }>();
@@ -13,12 +13,24 @@ function Detail() {
   const [hasil, setHasil] = useState<Hasil<DetailLaporan | null> | null>(null);
   const [foto, setFoto] = useState<string | null>(null);
   const [riwayatLengkap, setRiwayatLengkap] = useState(false);
+  const [terkait, setTerkait] = useState<Hasil<LaporanTerkait[]> | null>(null);
 
   useEffect(() => {
-    ambilDetailLaporan(jenis, id).then(async (h) => {
+    let aktif = true;
+    setHasil(null);
+    setTerkait(null);
+    setFoto(null);
+    setRiwayatLengkap(false);
+    void ambilDetailLaporan(jenis, id).then(async (h) => {
+      if (!aktif) return;
       setHasil(h);
-      if (h.status === 'ok' && h.data) setFoto(await alamatFoto(h.data.jenis, h.data.foto_barang));
+      if (h.status !== 'ok' || !h.data) return;
+      await Promise.all([
+        alamatFoto(h.data.jenis, h.data.foto_barang).then(url => { if (aktif) setFoto(url); }),
+        ambilLaporanTerkait(jenis, id).then(daftar => { if (aktif) setTerkait(daftar); }),
+      ]);
     });
+    return () => { aktif = false; };
   }, [jenis, id]);
 
   const laporan = hasil?.status === 'ok' ? hasil.data : null;
@@ -72,6 +84,25 @@ function Detail() {
           <img src="/uc08/1d73d.svg" alt="" />
           <div><strong>Antar barang ke pos sebelum batas waktu</strong><span>{laporan.pos_drop_off ?? 'Pos Drop-off'}</span>
             <b>{laporan.batas_penyerahan ? waktu(laporan.batas_penyerahan) : '—'}</b></div>
+        </article>}
+
+        {terkait?.status === 'galat' && <p role="status" className="no-results">{terkait.pesan}</p>}
+        {terkait?.status === 'ok' && terkait.data.length > 0 && <article className="detail-card">
+          <h2>Laporan Terkait</h2>
+          <ul className="m-0 list-none divide-y divide-fits-line p-0">
+            {terkait.data.map(pasangan => <li key={pasangan.nomor_laporan} className="grid gap-1 py-2 first:pt-0 last:pb-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong className="text-[13px]">Laporan {jenis === 'Kehilangan' ? 'Temuan' : 'Kehilangan'}</strong>
+                <span className={'badge ' + warnaStatus(pasangan.status_laporan)}>{pasangan.status_laporan}</span>
+              </div>
+              <p className="m-0 text-xs break-all text-fits-muted">{pasangan.nomor_laporan}</p>
+              <p className="m-0 text-xs text-fits-muted">{pasangan.barang_kategori} · {tanggal(pasangan.tanggal)}</p>
+              {pasangan.id_barang_temuan && <Link href={`/barang-temuan/${pasangan.id_barang_temuan}?cocok=1`}
+                className="mt-1 inline-flex min-h-9 items-center justify-self-start rounded-lg border border-fits-line px-3 text-xs font-bold text-fits-navy no-underline">
+                Buka detail barang temuan
+              </Link>}
+            </li>)}
+          </ul>
         </article>}
 
         <article className="detail-card history-card">

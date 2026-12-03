@@ -46,7 +46,7 @@ const nav = [
   ['c9713.svg', 'Beranda', '/'],
   ['5ab5d.svg', 'Laporan', '/laporan'],
   ['985aa.svg', 'Temuan', '/barang-temuan'],
-  ['5c528.svg', 'Profil', '/masuk'],
+  ['5c528.svg', 'Profil', '/profil'],
 ] as const;
 
 const formatDate = (date: string) => formatTanggal(date);
@@ -74,15 +74,21 @@ export default function BarangTemuan() {
   const [ditolakMilikSendiri, setDitolakMilikSendiri] = useState(false);
 
   useEffect(() => {
-    const repo = ambilRepositori();
-    Promise.all([repo.ambilDaftarPublik(), repo.ambilKategori(), repo.ambilLokasi()])
+    let aktif = true;
+    async function muat() {
+      const repo = ambilRepositori();
+      return Promise.all([repo.ambilDaftarPublik(), repo.ambilKategori(), repo.ambilLokasi()]);
+    }
+    void muat()
       .then(([daftar, daftarKategori, daftarLokasi]) => {
+        if (!aktif) return;
         setItems(daftar.map(keItem));
         setKategori(daftarKategori);
         setLokasi(daftarLokasi);
       })
-      .catch((e: Error) => setGalatMuat(e.message))
-      .finally(() => setMemuat(false));
+      .catch(() => { if (aktif) setGalatMuat('Daftar barang temuan belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.'); })
+      .finally(() => { if (aktif) setMemuat(false); });
+    return () => { aktif = false; };
   }, []);
 
   // Penyaringan daftar (UC-12)

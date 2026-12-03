@@ -25,8 +25,7 @@ begin
 end $$;
 
 -- Saat akun baru dibuat dari form UC-01, profil ikut dibuat dari data pendaftaran.
--- Validasi di sisi database: NRP 10 digit dan email berdomain its.ac.id (termasuk subdomain
--- seperti student.its.ac.id). Kalau gagal, pendaftaran dibatalkan.
+-- Mahasiswa memakai email NRP@student.its.ac.id.
 create or replace function public.buat_profil_uc01()
 returns trigger
 language plpgsql
@@ -36,9 +35,10 @@ as $$
 declare
   v_nama text := trim(coalesce(new.raw_user_meta_data ->> 'nama', ''));
   v_nrp text := trim(coalesce(new.raw_user_meta_data ->> 'nrp', ''));
+  v_email text := lower(trim(coalesce(new.email, '')));
 begin
-  -- Hanya akun yang didaftarkan lewat form UC-01 (membawa NRP) yang diproses.
-  if v_nrp = '' then
+  -- Akun petugas dibuat pengelola dengan email ITS dan tanpa NRP.
+  if v_nrp = '' and v_email ~ '^[^@[:space:]]+@its[.]ac[.]id$' then
     return new;
   end if;
   if v_nama = '' then
@@ -47,8 +47,8 @@ begin
   if v_nrp !~ '^[0-9]{10}$' then
     raise exception 'NRP harus 10 digit angka.';
   end if;
-  if new.email !~* '^[^@[:space:]]+@([a-z0-9-]+\.)*its\.ac\.id$' then
-    raise exception 'Gunakan alamat email ITS.';
+  if v_email <> (v_nrp || '@student.its.ac.id') then
+    raise exception 'Gunakan email mahasiswa yang sesuai NRP.';
   end if;
   -- NRP yang tertahan akun lain yang tidak pernah diverifikasi lebih dari 24 jam dilepas.
   delete from public.profil p

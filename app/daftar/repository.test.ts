@@ -19,7 +19,7 @@ describe('UC-01 aturan email ITS (berdomain its.ac.id)', () => {
 });
 
 describe('UC-01 periksaIsian', () => {
-  const lengkap = { nama: 'Budi', nrp: '5025211000', email: 'budi@student.its.ac.id', kataSandi: 'rahasia123', ulangan: 'rahasia123' };
+  const lengkap = { nama: 'Budi', nrp: '5025211000', email: '5025211000@student.its.ac.id', kataSandi: 'rahasia123', ulangan: 'rahasia123' };
 
   it('isian lengkap dan benar tidak punya galat', () => {
     expect(periksaIsian(lengkap)).toEqual({});
@@ -31,6 +31,12 @@ describe('UC-01 periksaIsian', () => {
 
   it('email bukan ITS ditolak (alternate 1)', () => {
     expect(periksaIsian({ ...lengkap, email: 'budi@gmail.com' }).email).toBe(PESAN_EMAIL_ITS);
+  });
+
+  it('menolak email mahasiswa yang NRP-nya berbeda dan email staf untuk daftar mandiri', () => {
+    expect(periksaIsian({ ...lengkap, email: '5025211999@student.its.ac.id' }).email).toMatch(/sesuai/);
+    expect(periksaIsian({ ...lengkap, email: 'petugas@its.ac.id' }).email).toMatch(/student[.]its[.]ac[.]id/);
+    expect(periksaIsian({ ...lengkap, email: ' 5025211000@STUDENT.ITS.AC.ID ' })).toEqual({});
   });
 
   it('kata sandi pendek atau tidak sama ditolak (alternate 3)', () => {

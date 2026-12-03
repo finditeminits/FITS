@@ -24,6 +24,14 @@ export type RiwayatStatus = {
   aktor: 'Pengguna' | 'Petugas' | 'Sistem';
 };
 
+export type LaporanTerkait = {
+  id_barang_temuan: string | null;
+  nomor_laporan: string;
+  barang_kategori: string;
+  tanggal: string | null;
+  status_laporan: string;
+};
+
 // Hasil fungsi ambil_detail_laporan_uc08
 export type DetailLaporan = {
   jenis: JenisLaporan;

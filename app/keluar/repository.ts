@@ -9,9 +9,10 @@ export function halamanAsal(kembali: string | null): string {
 
 // tekanTombolKeluar() -> akhiriSesi() -> tampilkanHalamanLogin()
 export async function keluar(): Promise<string | null> {
-  sessionStorage.removeItem(kunciLoginBeranda);
   if (!supabase) return null;
   await nonaktifkanPush().catch(() => {});
-  const { error } = await supabase.auth.signOut();
-  return error ? 'Belum berhasil keluar: ' + error.message : null;
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
+  if (error) return 'Belum berhasil keluar. Periksa koneksi dan coba lagi.';
+  sessionStorage.removeItem(kunciLoginBeranda);
+  return null;
 }

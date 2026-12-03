@@ -9,19 +9,25 @@ import type { LaporanPerpanjangan } from '../types';
 
 export default function FormPerpanjangLaporan() {
   const { id } = useParams<{ id: string }>();
-  const [laporan, setLaporan] = useState<LaporanPerpanjangan | null | 'belum-masuk' | undefined>(undefined);
+  const [laporan, setLaporan] = useState<LaporanPerpanjangan | null | 'belum-masuk' | 'gagal' | undefined>(undefined);
   const [durasi, setDurasi] = useState<number | null>(null);
   const [catatan, setCatatan] = useState('');
   const [galat, setGalat] = useState('');
   const [berhasil, setBerhasil] = useState('');
   const [proses, setProses] = useState(false);
 
-  useEffect(() => { ambilLaporan(id).then(setLaporan); }, [id]);
+  useEffect(() => {
+    let aktif = true;
+    void ambilLaporan(id).then(data => { if (aktif) setLaporan(data); })
+      .catch(() => { if (aktif) setLaporan('gagal'); });
+    return () => { aktif = false; };
+  }, [id]);
 
   const detail = `/laporan/${id}?jenis=Kehilangan`;
 
   async function konfirmasi(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (proses) return;
     if (!durasi) { setGalat('Pilih durasi perpanjangan.'); return; }
     setProses(true); setGalat('');
     const hasil = await perpanjang(id, durasi, catatan);
@@ -34,9 +40,10 @@ export default function FormPerpanjangLaporan() {
     <header className="view-header"><Link href={detail} aria-label="Kembali ke Detail Laporan"><img src="/uc10/arrow-left.svg" alt="" /></Link><h1>Perpanjang Laporan</h1></header>
     <section className="view-content">
       {laporan === undefined && <p className="m-0 text-xs text-gray-500">Memuat laporan...</p>}
-      {laporan === 'belum-masuk' && <p className="m-0 text-xs text-gray-500">Masuk terlebih dahulu. <Link href="/masuk">Masuk</Link></p>}
+      {laporan === 'belum-masuk' && <p className="m-0 text-xs text-gray-500">Masuk terlebih dahulu. <Link href={`/masuk?next=${encodeURIComponent(`/perpanjang-laporan/${id}`)}`}>Masuk</Link></p>}
+      {laporan === 'gagal' && <p className="m-0 text-xs text-red-700" role="alert">Laporan belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.</p>}
       {laporan === null && <p className="m-0 text-xs text-gray-500">Laporan tidak ditemukan.</p>}
-      {laporan && laporan !== 'belum-masuk' && (berhasil ? <div className="flex flex-col gap-2.5 rounded-xl border border-green-200 bg-green-100 p-3.5 [&_strong]:text-green-800 [&_p]:m-0 [&_p]:text-[13px]" role="status">
+      {laporan && typeof laporan === 'object' && (berhasil ? <div className="flex flex-col gap-2.5 rounded-xl border border-green-200 bg-green-100 p-3.5 [&_strong]:text-green-800 [&_p]:m-0 [&_p]:text-[13px]" role="status">
         <strong>Perpanjangan laporan berhasil</strong>
         <p>Laporan {laporan.barang_nama} aktif sampai <b>{berhasil}</b>.</p>
         <Link href={detail} className="grid min-h-12 cursor-pointer place-items-center rounded-lg border-0 bg-[#ffcc29] text-sm font-bold text-gray-800 no-underline disabled:bg-[#e1e4e9] disabled:text-gray-500">Kembali ke Detail Laporan</Link>

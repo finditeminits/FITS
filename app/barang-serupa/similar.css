@@ -5,41 +5,97 @@
   @apply flex-1;
 }
 
-.similar-results>.intro {
-  @apply my-[4px] mx-0;
-}
-
 .similar-card {
   @apply flex [background:#fff] [border:1px_solid_#dde1e7];
-  @apply rounded-[12px] overflow-hidden min-h-[154px];
+  @apply items-center gap-3 rounded-[14px] p-3;
+}
+
+.similar-selected {
+  @apply border-fits-navy bg-fits-navy/5;
 }
 
 .similar-photo {
-  @apply w-[104px] flex-none [background:#e1e4e9] text-fits-muted grid place-items-center text-[28px];
+  @apply grid size-16 shrink-0 place-items-center rounded-[10px] bg-fits-surface;
+}
+
+.similar-photo img {
+  @apply size-7;
 }
 
 .similar-info {
-  @apply flex-1 min-w-[0] p-[12px] flex;
-  @apply flex-col justify-between gap-[12px];
+  @apply min-w-0 flex-1 [overflow-wrap:anywhere];
 }
 
 .similar-info strong {
-  @apply text-[15px];
+  @apply text-sm;
 }
 
 .similar-info p {
-  @apply text-[12px] text-fits-muted my-[5px] mx-0;
+  @apply my-0.5 text-xs leading-relaxed text-fits-muted;
 }
 
-.similar-info button {
-  @apply w-[100%] h-[36px] [background:white] [border:1px_solid_#073a75];
-  @apply rounded-[8px] text-fits-navy text-[12px];
-  @apply font-bold;
+.similar-criteria {
+  @apply grid gap-2.5 rounded-[14px] border border-fits-line bg-white p-3.5;
+}
+
+.similar-criteria h2 {
+  @apply m-0 mb-1 text-base font-bold text-fits-navy;
+}
+
+.similar-criteria dl {
+  @apply m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 border-t border-fits-line pt-2.5 text-xs;
+}
+
+.similar-criteria dt {
+  @apply text-fits-muted;
+}
+
+.similar-criteria dd {
+  @apply m-0 font-semibold [overflow-wrap:anywhere];
+}
+
+.similar-count {
+  @apply m-0 text-xs leading-relaxed text-fits-muted;
+}
+
+.similar-state {
+  @apply grid justify-items-center gap-2 rounded-[14px] border border-fits-line bg-white p-5 text-center text-sm leading-relaxed;
+}
+
+.similar-state img {
+  @apply size-12 object-contain;
+}
+
+.similar-state p {
+  @apply m-0 text-xs text-fits-muted;
+}
+
+.similar-error {
+  @apply border-amber-200 bg-amber-50;
+}
+
+.similar-link {
+  @apply inline-flex min-h-9 items-center rounded-lg border border-fits-navy/20 bg-white px-3 text-xs font-semibold text-fits-navy no-underline hover:bg-fits-navy/5;
+}
+
+.similar-skeleton {
+  @apply grid w-full gap-2.5 pb-1.5 motion-safe:animate-pulse;
+}
+
+.similar-skeleton span {
+  @apply h-2 rounded-full bg-fits-navy/10;
+}
+
+.similar-skeleton span:nth-child(2) {
+  @apply w-4/5;
+}
+
+.similar-skeleton span:nth-child(3) {
+  @apply w-3/5;
 }
 
 .similar-continue {
-  @apply mt-[auto] h-[48px] [background:var(--color-fits-yellow)] [border:0];
-  @apply rounded-[8px] text-fits-ink font-bold;
+  @apply mt-auto min-h-12 w-full rounded-lg border-0 bg-fits-yellow px-3 text-sm font-bold text-fits-ink;
 }
 
 .phone select {
