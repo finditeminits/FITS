@@ -26,6 +26,13 @@ create policy "Foto temuan: hapus milik sendiri"
   on storage.objects for delete to authenticated
   using (bucket_id = 'foto-temuan' and (storage.foldername(name))[1] = (select auth.uid())::text);
 
+-- Pos Drop-off utama dipakai sebagai rekomendasi saat ada lebih dari satu pos.
+-- Petugas tetap bisa memindahkan barang ke pos lain lewat UC-11 (alternate 1).
+alter table public.pos_drop_off add column if not exists utama boolean not null default false;
+update public.pos_drop_off set utama = true
+  where id = (select p.id from public.pos_drop_off p order by p.created_at, p.nama limit 1)
+    and not exists (select 1 from public.pos_drop_off p where p.utama);
+
 -- Pastikan satu pengguna tidak memiliki dua laporan menunggu penyerahan.
 create unique index if not exists laporan_temuan_satu_menunggu_per_pengguna
   on public.laporan_temuan (id_pembuat)
@@ -61,12 +68,15 @@ begin
   if not exists (select 1 from public.lokasi l where l.nama = p_lokasi) then
     raise exception 'Lokasi penemuan tidak ditemukan';
   end if;
-  -- Jika pos hanya satu, pos tersebut dipakai. Beberapa pos membutuhkan koordinat
-  -- dan perhitungan jarak; jangan memilih acak bila koordinat belum tersedia.
-  if (select count(*) from public.pos_drop_off) <> 1 then
-    raise exception 'Penentuan pos terdekat belum dikonfigurasi';
+  -- Rekomendasi pos: pos utama, atau pos tertua kalau belum ada yang ditandai utama.
+  -- Laporan tetap tersimpan walaupun ada lebih dari satu pos; Petugas bisa mengubah pos di UC-11.
+  select p.id, p.nama into v_pos_id, v_pos_nama
+    from public.pos_drop_off p
+    order by p.utama desc, p.created_at, p.nama
+    limit 1;
+  if v_pos_id is null then
+    raise exception 'Pos Drop-off belum tersedia';
   end if;
-  select p.id, p.nama into v_pos_id, v_pos_nama from public.pos_drop_off p limit 1;
 
   insert into public.laporan_temuan (
     id, nomor_laporan, id_pembuat, barang_nama, barang_merek, barang_kategori,

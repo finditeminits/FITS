@@ -16,7 +16,8 @@ describe('UC-03 Memulihkan Kata Sandi', () => {
   it('email wajib dan berdomain its.ac.id (alternate 1)', () => {
     expect(periksaEmail('')).toBe('Email ITS wajib diisi.');
     expect(periksaEmail('budi@gmail.com')).toMatch(/email ITS/);
-    expect(periksaEmail('budi@student.its.ac.id')).toBeNull();
+    expect(periksaEmail('5026241198@student.its.ac.id')).toBeNull();
+    expect(periksaEmail('budi@if.its.ac.id')).toMatch(/email ITS/);
   });
 
   it('kata sandi baru minimal 8 karakter dan sama dengan ulangannya (alternate 5)', () => {

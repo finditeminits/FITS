@@ -2,13 +2,8 @@ import Link from 'next/link';
 import { SapaanBeranda } from './komponen/sapaan-beranda';
 import { Bertahap, KartuTautan, Muncul } from './komponen/gerak';
 import { LoncengNotifikasi } from './notifikasi/LoncengNotifikasi';
+import { TemuanTerbaru } from './komponen/temuan-terbaru';
 import './home.css';
-
-const recentFinds = [
-  { name: 'Dompet kulit coklat', location: 'DSI Lantai 2', date: '18 Sep 2026', image: '/uc12/4e0f2.png' },
-  { name: 'Kunci motor', location: 'Parkiran DSI', date: '18 Sep 2026', image: '/uc12/f88cc.png' },
-  { name: 'Laptop abu-abu', location: 'Perpustakaan', date: '17 Sep 2026', image: '/uc12/7eb19.png' },
-];
 
 const navigation = [
   { label: 'Beranda', href: '/', icon: '/icons/c9713.svg', active: true },
@@ -42,13 +37,7 @@ export default function Home() {
       </Bertahap>
 
       <Muncul jeda={0.25} className="home-section-heading"><h2>Barang Temuan Terbaru</h2><Link href="/barang-temuan">Lihat Semua</Link></Muncul>
-      <Bertahap className="home-recent-list">
-        {recentFinds.map(item => <KartuTautan className="home-find-card" href="/barang-temuan" key={item.name} angkat={2}>
-          <img src={item.image} alt={item.name} />
-          <span className="find-copy"><strong>{item.name}</strong><span>{item.location}</span><small>{item.date}</small></span>
-          <span className="find-status">Tersedia</span>
-        </KartuTautan>)}
-      </Bertahap>
+      <TemuanTerbaru />
     </section>
 
     <nav className="home-nav" aria-label="Navigasi utama">

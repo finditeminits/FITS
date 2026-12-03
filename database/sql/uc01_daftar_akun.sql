@@ -25,8 +25,11 @@ begin
 end $$;
 
 -- Saat akun baru dibuat dari form UC-01, profil ikut dibuat dari data pendaftaran.
--- Validasi di sisi database: NRP 10 digit dan email berdomain its.ac.id (termasuk subdomain
--- seperti student.its.ac.id). Kalau gagal, pendaftaran dibatalkan.
+-- Validasi di sisi database, berlaku untuk setiap akun baru:
+-- - Email hanya @student.its.ac.id (mahasiswa) atau @its.ac.id (Petugas yang dibuat pengelola).
+-- - Pendaftaran UC-01 khusus mahasiswa: email wajib NRP@student.its.ac.id dan NRP-nya sama
+--   dengan NRP yang diisi (email mahasiswa ITS dibuat dari NRP).
+-- Kalau gagal, pembuatan akun dibatalkan.
 create or replace function public.buat_profil_uc01()
 returns trigger
 language plpgsql
@@ -36,19 +39,27 @@ as $$
 declare
   v_nama text := trim(coalesce(new.raw_user_meta_data ->> 'nama', ''));
   v_nrp text := trim(coalesce(new.raw_user_meta_data ->> 'nrp', ''));
+  v_email text := lower(trim(coalesce(new.email, '')));
 begin
-  -- Hanya akun yang didaftarkan lewat form UC-01 (membawa NRP) yang diproses.
-  if v_nrp = '' then
+  if v_email !~ '^[^@[:space:]]+@(student\.its\.ac\.id|its\.ac\.id)$' then
+    raise exception 'Gunakan alamat email ITS (NRP@student.its.ac.id).';
+  end if;
+  -- Akun Petugas dibuat langsung oleh pengelola dengan email @its.ac.id, tanpa NRP dan tanpa profil UC-01.
+  if split_part(v_email, '@', 2) = 'its.ac.id' then
+    if v_nrp <> '' then
+      raise exception 'Pendaftaran akun FITS khusus mahasiswa. Gunakan email NRP@student.its.ac.id.';
+    end if;
     return new;
   end if;
+  -- Mahasiswa (@student.its.ac.id): nama, NRP 10 digit, dan email harus NRP@student.its.ac.id.
   if v_nama = '' then
     raise exception 'Nama wajib diisi.';
   end if;
   if v_nrp !~ '^[0-9]{10}$' then
     raise exception 'NRP harus 10 digit angka.';
   end if;
-  if new.email !~* '^[^@[:space:]]+@([a-z0-9-]+\.)*its\.ac\.id$' then
-    raise exception 'Gunakan alamat email ITS.';
+  if split_part(v_email, '@', 1) <> v_nrp then
+    raise exception 'Email mahasiswa harus NRP@student.its.ac.id sesuai NRP.';
   end if;
   -- NRP yang tertahan akun lain yang tidak pernah diverifikasi lebih dari 24 jam dilepas.
   delete from public.profil p

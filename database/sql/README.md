@@ -37,9 +37,31 @@ pembuat Laporan Temuan. Jalankan ulang file ini di SQL Editor setelah
 `pg_cron` dan dua jadwal UC-09/UC-10 sudah aktif pada Project FITS.
 Pencatatan kecocokan pada pilihan "Ini Barang yang Sama" belum diimplementasi.
 
+## Perbaikan QC Desember 2026
+
+Jalankan berurutan di SQL Editor. Semua file aman dijalankan ulang.
+
+| No | SQL | Keperluan |
+| --- | --- | --- |
+| 1 | `uc01_daftar_akun.sql` | Email hanya `@student.its.ac.id` atau `@its.ac.id`; pendaftaran mahasiswa wajib `NRP@student.its.ac.id` sesuai NRP |
+| 2 | `uc07_02_penyimpanan.sql` | Kolom `pos_drop_off.utama`; Lapor Temuan tetap tersimpan saat Pos Drop-off lebih dari satu |
+| 3 | `uc07_03_batas_penyerahan.sql` | Laporan Temuan lewat batas penyerahan 24 jam menjadi Batal (pg_cron setiap jam) |
+| 4 | `integrasi_hak_laporan_kehilangan.sql` | Pengguna hanya boleh mengisi kolom data barang Laporan Kehilangan |
+| 5 | `integrasi_klaim_uc14.sql` | Nomor Pengajuan Klaim mulai 0001 setiap hari dan tidak terpotong |
+| 6 | `integrasi_foto_publik_uc12.sql` | View publik tidak memuat path foto privat dan laporan Batal |
+| 7 | `uc09_02_push_perangkat.sql` | Aman dijalankan ulang; jadwal push langsung memakai JWT |
+
+Akun Petugas baru dibuat pengelola dengan email `@its.ac.id`. Profil lama yang
+NRP-nya tidak sama dengan email bisa dicek dengan:
+
+```sql
+select p.id, p.nrp, u.email from public.profil p join auth.users u on u.id = p.id
+where u.email ilike '%@student.its.ac.id' and split_part(lower(u.email), '@', 1) <> p.nrp;
+```
+
 ## UC-09 Notifikasi Perangkat
 
-Jalankan `uc09_02_push_perangkat.sql` dan `uc09_03_jwt_worker.sql` setelah skema notifikasi dan `pg_cron` tersedia. Kedua migrasi sudah diterapkan di Project FITS. Deploy `supabase/functions/kirim-push-uc09` dengan verifikasi JWT aktif.
+Isi empat entri Vault di bawah ini lebih dulu, lalu jalankan `uc09_02_push_perangkat.sql`. File ini sudah berisi jadwal ber-JWT; `uc09_03_jwt_worker.sql` tetap boleh dijalankan sesudahnya dan hasilnya sama. Keduanya aman dijalankan ulang dan sudah diterapkan di Project FITS. Deploy `supabase/functions/kirim-push-uc09` dengan verifikasi JWT aktif.
 
 Jadwal pengiriman memakai empat entri Vault. Nilai `fits_uc09_url` berisi URL proyek, `fits_uc09_anon_jwt` berisi kunci anon JWT proyek yang masih aktif, `fits_uc09_worker` berisi token acak 32 byte dalam format heksadesimal, dan `fits_uc09_vapid` berisi JSON dengan `subject`, `publicKey`, serta `privateKey`. Kunci VAPID dipertahankan agar perangkat yang sudah terdaftar tetap dapat menerima push.
 

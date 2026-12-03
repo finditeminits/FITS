@@ -5,9 +5,10 @@ import { isEmailITS, isKataSandiValid, PANJANG_MINIMAL_SANDI, PESAN_EMAIL_ITS } 
 import { buatKlienPemulihan, supabase } from '../supabase';
 import type { GalatSandiBaru, IsianSandiBaru } from './types';
 
-// Tetap pakai alamat yang terdaftar di Supabase Auth. Next.js meneruskan ke halaman reset.
+// Tautan Pemulihan di email mengarah ke Halaman Reset Kata Sandi. Alamat ini harus terdaftar di
+// Supabase Auth > URL Configuration > Redirect URLs. Alamat lama /uc03/reset tetap dialihkan oleh next.config.mjs.
 function alamatReset(): string {
-  return `${window.location.origin}/uc03/reset`;
+  return `${window.location.origin}/lupa-kata-sandi/reset`;
 }
 
 export function periksaEmail(email: string): string | null {

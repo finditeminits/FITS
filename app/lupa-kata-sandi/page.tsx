@@ -69,7 +69,7 @@ function LupaKataSandi() {
       </div> : <form noValidate onSubmit={kirim} className={KARTU_FORM}>
         <label className={galat ? '[&_input]:!border-red-600 [&_input]:!bg-red-50' : ''}>
           <span>Email ITS <span className="text-red-600">*</span></span>
-          <input type="email" name="email" autoComplete="email" placeholder="nama@student.its.ac.id" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input type="email" name="email" autoComplete="email" placeholder="5026xxxxxx@student.its.ac.id" value={email} onChange={(e) => setEmail(e.target.value)} />
           {galat && <small role="alert">{galat}</small>}
         </label>
         <button type="submit" className={TOMBOL_UTAMA} disabled={proses}>{proses ? 'Mengirim...' : 'KIRIM TAUTAN'}</button>
