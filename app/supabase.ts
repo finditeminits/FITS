@@ -5,7 +5,7 @@ const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 export const supabase = url && key ? createClient(url, key, {
   auth: {
-    detectSessionInUrl: (alamat, params) => alamat.pathname.replace(/\/$/, '') !== '/uc03/reset' &&
+    detectSessionInUrl: (alamat, params) => alamat.pathname.replace(/\/$/, '') !== '/lupa-kata-sandi/reset' &&
       Boolean(params.access_token || params.error || params.error_description || params.error_code),
   },
 }) : null;
