@@ -74,6 +74,7 @@ export default function HalamanDetailBarang() {
       {ditolakMilikSendiri ? <Pemberitahuan nada="bahaya" judul="Tidak Dapat Mengajukan Klaim">Kamu tidak dapat mengklaim barang dari laporan temuan yang kamu buat sendiri.</Pemberitahuan>
         : menungguPenyerahan ? <Pemberitahuan nada="peringatan" judul="Barang Belum Tersedia">Barang masih menunggu penyerahan ke Pos Drop-off dan belum dapat diklaim.</Pemberitahuan>
         : <>
+          <PemberitahuanKecocokan />
           <div className="found-description"><strong>Deskripsi</strong><p>{info.deskripsi}</p></div>
           <p className="found-description">{dapatDiklaim ? 'Barang tersedia untuk diklaim. Ajukan klaim untuk melanjutkan ke proses klaim.' : 'Barang ini sudah tidak tersedia untuk diklaim.'}</p>
           {galat && <Pemberitahuan nada="bahaya">{galat}</Pemberitahuan>}
@@ -87,4 +88,10 @@ export default function HalamanDetailBarang() {
     </div>
     <NavBawah aktif="Temuan" />
   </main>;
+}
+
+function PemberitahuanKecocokan() {
+  const [cocok, setCocok] = useState(false);
+  useEffect(() => setCocok(new URLSearchParams(window.location.search).get('cocok') === '1'), []);
+  return cocok ? <Pemberitahuan nada="info">Barang ini terindikasi cocok dengan laporan kehilangan kamu.</Pemberitahuan> : null;
 }

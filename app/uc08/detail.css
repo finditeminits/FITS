@@ -1,1 +1,127 @@
-.report-detail .detail-card{background:#fff;border:1px solid #dde1e7;border-radius:12px;padding:14px}.report-detail .detail-card:first-child{padding:12px}.report-detail h2{font-size:14px;margin:0 0 10px}.report-detail .report-top h2{font-size:16px;margin:0 0 4px}.report-detail .report-top .badge{margin-top:2px}.info-card{display:flex;flex-direction:column;gap:9px}.info-card>div:not(.info-row):not(.detail-number),.info-row>div{display:flex;flex-direction:column;gap:3px}.info-card span,.detail-number span{font-size:11px;color:#6b7280}.info-card strong,.detail-number strong{font-size:13px;line-height:18px}.info-row{display:flex;gap:12px}.info-row>div{flex:1}.detail-number{border-top:1px solid #dde1e7;padding-top:8px;margin-top:8px;display:flex;justify-content:space-between;gap:10px}.handover-notice{background:#fff3d6;border:1px solid #f5d28b;border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center;color:#a34a00}.handover-notice img{width:20px;height:20px}.handover-notice div{display:flex;flex-direction:column;gap:3px}.handover-notice strong{font-size:13px}.handover-notice span{font-size:11px}.handover-notice b{font-size:12px}.dropoff-row{display:flex;align-items:center;gap:8px}.dropoff-icon{width:36px;height:36px;border-radius:8px;background:#edf3fa;display:grid;place-items:center}.dropoff-icon img{width:18px;height:18px}.dropoff-row>div{flex:1}.dropoff-row strong{font-size:13px}.dropoff-row p,.history-item p{font-size:11px;color:#6b7280;margin:3px 0}.dropoff-row button{border:1px solid #073a75;background:white;border-radius:8px;color:#073a75;font-size:11px;font-weight:bold;padding:8px}.history-item{display:flex;gap:11px;min-height:42px}.history-item img{width:16px;height:16px}.history-item strong{font-size:12px;color:#094cb2}.history-button{border:0;background:none;padding:4px 0 0;width:100%;display:flex;align-items:center;justify-content:space-between;color:#073a75;font-size:12px;font-weight:600}.history-button img{width:16px;height:16px}
+@reference "../tailwind.css";
+
+.report-detail .detail-card {
+  @apply [background:#fff] [border:1px_solid_#dde1e7];
+  @apply rounded-[12px] p-[14px];
+}
+
+.report-detail .detail-card:first-child {
+  @apply p-[12px];
+}
+
+.report-detail h2 {
+  @apply text-[14px] mt-0 mr-0 mb-[10px] ml-0;
+}
+
+.report-detail .report-top h2 {
+  @apply text-[16px] mt-0 mr-0 mb-[4px] ml-0;
+}
+
+.report-detail .report-top .badge {
+  @apply mt-[2px];
+}
+
+.info-card {
+  @apply flex flex-col gap-[9px];
+}
+
+.info-card>div:not(.info-row):not(.detail-number),.info-row>div {
+  @apply flex flex-col gap-[3px];
+}
+
+.info-card span,.detail-number span {
+  @apply text-[11px] text-fits-muted;
+}
+
+.info-card strong,.detail-number strong {
+  @apply text-[13px] leading-[18px];
+}
+
+.info-row {
+  @apply flex gap-[12px];
+}
+
+.info-row>div {
+  @apply flex-1;
+}
+
+.detail-number {
+  @apply [border-top:1px_solid_#dde1e7] pt-[8px] mt-[8px] flex justify-between gap-[10px];
+}
+
+.handover-notice {
+  @apply [background:#fff3d6] [border:1px_solid_#f5d28b];
+  @apply rounded-[12px] p-[12px] flex gap-[10px] items-center text-[#a34a00];
+}
+
+.handover-notice img {
+  @apply w-[20px] h-[20px];
+}
+
+.handover-notice div {
+  @apply flex flex-col gap-[3px];
+}
+
+.handover-notice strong {
+  @apply text-[13px];
+}
+
+.handover-notice span {
+  @apply text-[11px];
+}
+
+.handover-notice b {
+  @apply text-[12px];
+}
+
+.dropoff-row {
+  @apply flex items-center gap-[8px];
+}
+
+.dropoff-icon {
+  @apply w-[36px] h-[36px] rounded-[8px] [background:#edf3fa] grid place-items-center;
+}
+
+.dropoff-icon img {
+  @apply w-[18px] h-[18px];
+}
+
+.dropoff-row>div {
+  @apply flex-1;
+}
+
+.dropoff-row strong {
+  @apply text-[13px];
+}
+
+.dropoff-row p,.history-item p {
+  @apply text-[11px] text-fits-muted my-[3px] mx-0;
+}
+
+.dropoff-row button {
+  @apply [border:1px_solid_#073a75] [background:white];
+  @apply rounded-[8px] text-fits-navy text-[11px];
+  @apply font-bold p-[8px];
+}
+
+.history-item {
+  @apply flex gap-[11px] min-h-[42px];
+}
+
+.history-item img {
+  @apply w-[16px] h-[16px];
+}
+
+.history-item strong {
+  @apply text-[12px] text-[#094cb2];
+}
+
+.history-button {
+  @apply [border:0] [background:none] pt-[4px] pr-0 pb-0 pl-0 w-[100%] flex items-center justify-between
+    text-fits-navy text-[12px];
+  @apply font-semibold;
+}
+
+.history-button img {
+  @apply w-[16px] h-[16px];
+}

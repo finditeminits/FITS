@@ -1,1 +1,77 @@
-.login-content{padding:36px 20px 24px;display:flex;flex-direction:column;gap:28px}.login-intro{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}.fits-logo{width:96px;height:80px;background:white;border:1px solid #dde1e7;border-radius:12px;display:grid;place-items:center;color:#073a75;font-size:36px;font-weight:800}.login-intro h2{font-size:22px;margin:0;line-height:28px}.login-intro p{color:#6b7280;font-size:14px;line-height:21px;margin:0}.login-card{display:flex;flex-direction:column;gap:18px;padding:20px;background:#fff;border:1px solid #dde1e7;border-radius:12px}.login-card label{font-size:13px;font-weight:600;display:block}.login-card input:not(.file){height:48px;margin-top:8px;border-radius:8px;font-size:13px}.password-field{display:flex;position:relative}.password-field input{padding-right:44px}.password-field button{position:absolute;right:12px;top:22px;border:0;background:none;padding:0;width:20px;height:20px}.password-field img{width:20px;height:20px}.forgot{display:block;margin:10px 0 0 auto;border:0;background:none;color:#073a75;font-size:12px;font-weight:600;padding:0}.login-submit{height:48px;background:#ffcc29;border:0;border-radius:8px;color:#1f2937;font-weight:700;font-size:14px}.signup{text-align:center;font-size:12px;color:#6b7280;margin:0}.signup button{border:0;background:none;color:#073a75;font-size:12px;font-weight:600;padding:0}.login-message{color:#073a75;font-size:12px;line-height:18px;margin:0}
+@reference "../tailwind.css";
+
+.login-content {
+  @apply pt-[36px] pr-[20px] pb-[24px] pl-[20px] flex flex-col gap-[28px];
+}
+
+.login-intro {
+  @apply flex flex-col items-center gap-[12px] text-center;
+}
+
+.fits-logo {
+  @apply w-[96px] h-[80px] [background:white] [border:1px_solid_#dde1e7];
+  @apply rounded-[12px] grid place-items-center text-fits-navy text-[36px];
+  @apply font-extrabold;
+}
+
+.login-intro h2 {
+  @apply text-[22px] m-0 leading-[28px];
+}
+
+.login-intro p {
+  @apply text-fits-muted text-[14px] leading-[21px] m-0;
+}
+
+.login-card {
+  @apply flex flex-col gap-[18px] p-[20px] [background:#fff] [border:1px_solid_#dde1e7];
+  @apply rounded-[12px];
+}
+
+.login-card label {
+  @apply text-[13px];
+  @apply font-semibold block;
+}
+
+.login-card input:not(.file) {
+  @apply h-[48px] mt-[8px] rounded-[8px] text-[13px];
+}
+
+.password-field {
+  @apply flex relative;
+}
+
+.password-field input {
+  @apply pr-[44px];
+}
+
+.password-field button {
+  @apply absolute right-[12px] top-[22px] [border:0] [background:none] p-0 w-[20px] h-[20px];
+}
+
+.password-field img {
+  @apply w-[20px] h-[20px];
+}
+
+.forgot {
+  @apply block mt-[10px] mr-0 mb-0 ml-auto [border:0] [background:none] text-fits-navy text-[12px];
+  @apply font-semibold p-0;
+}
+
+.login-submit {
+  @apply h-[48px] [background:var(--color-fits-yellow)] [border:0];
+  @apply rounded-[8px] text-fits-ink font-bold;
+  @apply text-[14px];
+}
+
+.signup {
+  @apply text-center text-[12px] text-fits-muted m-0;
+}
+
+.signup button {
+  @apply [border:0] [background:none] text-fits-navy text-[12px];
+  @apply font-semibold p-0;
+}
+
+.login-message {
+  @apply text-fits-navy text-[12px] leading-[18px] m-0;
+}

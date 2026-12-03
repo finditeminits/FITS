@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { periksaEmail, periksaSandiBaru } from './repository';
+import { bacaTokenPemulihan, periksaEmail, periksaSandiBaru } from './repository';
 
 describe('UC-03 Memulihkan Kata Sandi', () => {
+  it('hanya membaca token pemulihan yang lengkap dan menolak tautan kedaluwarsa', () => {
+    const dasar = 'https://fits.example/uc03/reset';
+    const token = 'access_token=akses&refresh_token=refresh';
+    expect(bacaTokenPemulihan(new URL(`${dasar}#${token}&type=recovery`))).toEqual({
+      access_token: 'akses', refresh_token: 'refresh',
+    });
+    expect(bacaTokenPemulihan(new URL(dasar))).toBeNull();
+    expect(bacaTokenPemulihan(new URL(`${dasar}#${token}&type=signup`))).toBeNull();
+    expect(bacaTokenPemulihan(new URL(`${dasar}?error_code=otp_expired#${token}&type=recovery`))).toBeNull();
+    expect(bacaTokenPemulihan(new URL(`${dasar}#type=recovery&access_token=akses`))).toBeNull();
+  });
   it('email wajib dan berdomain its.ac.id (alternate 1)', () => {
     expect(periksaEmail('')).toBe('Email ITS wajib diisi.');
     expect(periksaEmail('budi@gmail.com')).toMatch(/email ITS/);

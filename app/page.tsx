@@ -41,7 +41,7 @@ export default function Home() {
         </KartuTautan>
       </Bertahap>
 
-      <Muncul jeda={0.25} className="home-section-heading"><h2>Barang Temuan Terbaru</h2><Link href="/uc12">Lihat Semua <span aria-hidden="true">→</span></Link></Muncul>
+      <Muncul jeda={0.25} className="home-section-heading"><h2>Barang Temuan Terbaru</h2><Link href="/uc12">Lihat Semua</Link></Muncul>
       <Bertahap className="home-recent-list">
         {recentFinds.map(item => <KartuTautan className="home-find-card" href="/uc12" key={item.name} angkat={2}>
           <img src={item.image} alt={item.name} />

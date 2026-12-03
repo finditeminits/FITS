@@ -2,7 +2,7 @@
 // Tautan Pemulihan diterbitkan dan dikirim Supabase Auth. Tautan hanya berlaku sekali dan
 // tautan lama tidak berlaku lagi setelah tautan baru dikirim.
 import { isEmailITS, isKataSandiValid, PANJANG_MINIMAL_SANDI, PESAN_EMAIL_ITS } from '../uc01/repository';
-import { supabase } from '../supabase';
+import { buatKlienPemulihan, supabase } from '../supabase';
 import type { GalatSandiBaru, IsianSandiBaru } from './types';
 
 // Tautan di email mengarah ke Halaman Reset Kata Sandi.
@@ -28,7 +28,7 @@ export async function kirimTautanPemulihan(email: string): Promise<string | null
   if (error.status === 429 || /rate|seconds/i.test(error.message)) {
     return 'Tunggu sebentar sebelum meminta tautan lagi.';
   }
-  return 'Tautan belum bisa dikirim: ' + error.message;
+  return 'Tautan belum bisa dikirim. Coba lagi nanti.';
 }
 
 // Alternate 5: kata sandi baru minimal 8 karakter dan sama dengan ulangannya (aturan sama dengan UC-01).
@@ -46,38 +46,39 @@ export function periksaSandiBaru(isian: IsianSandiBaru): GalatSandiBaru {
   return galat;
 }
 
-// Tautan yang kedaluwarsa atau sudah terpakai dikirim Supabase sebagai error di alamat.
-export function galatTautan(): string | null {
-  const parameter = new URLSearchParams(window.location.hash.slice(1) || window.location.search);
-  return parameter.get('error_description') || parameter.get('error');
+const TAUTAN_TIDAK_BERLAKU = 'Tautan pemulihan tidak berlaku lagi. Minta tautan baru.';
+
+export function bacaTokenPemulihan(alamat: URL) {
+  const parameter = new URLSearchParams(alamat.hash.slice(1));
+  const access_token = parameter.get('access_token');
+  const refresh_token = parameter.get('refresh_token');
+  const adaGalat = ['error', 'error_code', 'error_description'].some((kunci) =>
+    parameter.has(kunci) || alamat.searchParams.has(kunci),
+  );
+  if (adaGalat || parameter.get('type') !== 'recovery' || !access_token || !refresh_token) return null;
+  return { access_token, refresh_token };
 }
 
-// Tautan berlaku kalau Supabase membuat sesi pemulihan dari tautan tersebut.
-export function tungguSesiPemulihan(selesai: (berlaku: boolean) => void): () => void {
-  const klien = supabase;
-  if (!klien) { selesai(false); return () => {}; }
-  let sudah = false;
-  const tetapkan = (berlaku: boolean) => { if (!sudah) { sudah = true; selesai(berlaku); } };
-  const { data: langganan } = klien.auth.onAuthStateChange((peristiwa, sesi) => {
-    if (peristiwa === 'PASSWORD_RECOVERY' || sesi?.user) tetapkan(true);
-  });
-  const jeda = setTimeout(async () => {
-    const { data } = await klien.auth.getSession();
-    tetapkan(!!data.session?.user);
-  }, 3000);
-  return () => { clearTimeout(jeda); langganan.subscription.unsubscribe(); };
-}
+export function mulaiPemulihan() {
+  const alamat = new URL(window.location.href);
+  const token = bacaTokenPemulihan(alamat);
+  if (alamat.hash || alamat.search) window.history.replaceState(window.history.state, '', alamat.pathname);
+  const klien = token && buatKlienPemulihan();
+  if (!token || !klien) return null;
 
-// tekanSimpan(kataSandiBaru) -> simpanKataSandi() -> tandaiTautanTerpakai()
-// Setelah disimpan, sesi pemulihan diakhiri supaya Pengguna masuk lagi dari Halaman Login.
-export async function simpanSandiBaru(isian: IsianSandiBaru): Promise<string | null> {
-  if (!supabase) return 'Konfigurasi Supabase belum tersedia.';
-  const { error } = await supabase.auth.updateUser({ password: isian.kataSandi });
-  if (error) {
-    if (/different from the old|same/i.test(error.message)) return 'Kata sandi baru harus berbeda dari kata sandi lama.';
-    if (/session|expired|invalid/i.test(error.message)) return 'Tautan pemulihan tidak berlaku lagi. Minta tautan baru.';
-    return 'Kata sandi belum tersimpan: ' + error.message;
-  }
-  await supabase.auth.signOut();
-  return null;
+  const siap = klien.auth.setSession(token).then(({ data, error }) => !error && !!data.session, () => false);
+  return {
+    siap,
+    async simpan(isian: IsianSandiBaru): Promise<string | null> {
+      if (!(await siap)) return TAUTAN_TIDAK_BERLAKU;
+      const { error } = await klien.auth.updateUser({ password: isian.kataSandi });
+      if (error) {
+        if (error.code === 'same_password') return 'Kata sandi baru harus berbeda dari kata sandi lama.';
+        if (/session|expired|invalid/i.test(error.message)) return TAUTAN_TIDAK_BERLAKU;
+        return 'Kata sandi belum tersimpan: ' + error.message;
+      }
+      await klien.auth.signOut();
+      return null;
+    },
+  };
 }

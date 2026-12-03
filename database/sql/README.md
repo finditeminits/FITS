@@ -37,6 +37,12 @@ pembuat Laporan Temuan. Jalankan ulang file ini di SQL Editor setelah
 `pg_cron` dan dua jadwal UC-09/UC-10 sudah aktif pada Project FITS.
 Pencatatan kecocokan pada pilihan "Ini Barang yang Sama" belum diimplementasi.
 
+## UC-09 Notifikasi Perangkat
+
+Jalankan `uc09_02_push_perangkat.sql` dan `uc09_03_jwt_worker.sql` setelah skema notifikasi dan `pg_cron` tersedia. Kedua migrasi sudah diterapkan di Project FITS. Deploy `supabase/functions/kirim-push-uc09` dengan verifikasi JWT aktif.
+
+Jadwal pengiriman memakai empat entri Vault. Nilai `fits_uc09_url` berisi URL proyek, `fits_uc09_anon_jwt` berisi kunci anon JWT proyek yang masih aktif, `fits_uc09_worker` berisi token acak 32 byte dalam format heksadesimal, dan `fits_uc09_vapid` berisi JSON dengan `subject`, `publicKey`, serta `privateKey`. Kunci VAPID dipertahankan agar perangkat yang sudah terdaftar tetap dapat menerima push.
+
 ## UC-15 dan UC-16
 
 Setelah profil UC-01, riwayat UC-08, notifikasi UC-09, dan integrasi klaim
