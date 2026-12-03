@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { SapaanBeranda } from './komponen/sapaan-beranda';
 import { Bertahap, KartuTautan, Muncul } from './komponen/gerak';
-import { LoncengNotifikasi } from './uc09/LoncengNotifikasi';
+import { LoncengNotifikasi } from './notifikasi/LoncengNotifikasi';
 import './home.css';
 
 const recentFinds = [
@@ -12,9 +12,9 @@ const recentFinds = [
 
 const navigation = [
   { label: 'Beranda', href: '/', icon: '/icons/c9713.svg', active: true },
-  { label: 'Laporan', href: '/uc08', icon: '/icons/d872e.svg' },
-  { label: 'Temuan', href: '/uc12', icon: '/icons/bf7bc.svg' },
-  { label: 'Profil', href: '/uc04', icon: '/icons/5c528.svg' },
+  { label: 'Laporan', href: '/laporan', icon: '/icons/d872e.svg' },
+  { label: 'Temuan', href: '/barang-temuan', icon: '/icons/bf7bc.svg' },
+  { label: 'Profil', href: '/profil', icon: '/icons/5c528.svg' },
 ];
 
 export default function Home() {
@@ -23,7 +23,7 @@ export default function Home() {
       <Link className="home-brand" href="/" aria-label="FITS Beranda">FITS</Link>
       <div className="home-tools">
         <LoncengNotifikasi />
-        <Link href="/uc04" aria-label="Profil" className="home-profile"><img src="/icons/5c528.svg" alt="" /></Link>
+        <Link href="/profil" aria-label="Profil" className="home-profile"><img src="/icons/5c528.svg" alt="" /></Link>
       </div>
     </header>
 
@@ -31,19 +31,19 @@ export default function Home() {
       <SapaanBeranda />
 
       <Bertahap className="home-actions">
-        <KartuTautan href="/uc05" className="home-action-card report-lost">
+        <KartuTautan href="/lapor-hilang" className="home-action-card report-lost">
           <span className="action-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="7.2"/><path d="m16 16 5 5M8.5 8.5l4.6 4.6m0-4.6-4.6 4.6"/></svg></span>
           <strong>Lapor Hilang</strong><span>Kehilangan barang?<br />Laporkan di sini.</span>
         </KartuTautan>
-        <KartuTautan href="/uc07" className="home-action-card report-found">
+        <KartuTautan href="/lapor-temuan" className="home-action-card report-found">
           <span className="action-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 0v9l9 5 9-5V8M12 13v9m5-11v5l-2-1.2-2 1.2v-5"/></svg></span>
           <strong>Lapor Temuan</strong><span>Bantu kembalikan barang<br />yang kamu temukan.</span>
         </KartuTautan>
       </Bertahap>
 
-      <Muncul jeda={0.25} className="home-section-heading"><h2>Barang Temuan Terbaru</h2><Link href="/uc12">Lihat Semua</Link></Muncul>
+      <Muncul jeda={0.25} className="home-section-heading"><h2>Barang Temuan Terbaru</h2><Link href="/barang-temuan">Lihat Semua</Link></Muncul>
       <Bertahap className="home-recent-list">
-        {recentFinds.map(item => <KartuTautan className="home-find-card" href="/uc12" key={item.name} angkat={2}>
+        {recentFinds.map(item => <KartuTautan className="home-find-card" href="/barang-temuan" key={item.name} angkat={2}>
           <img src={item.image} alt={item.name} />
           <span className="find-copy"><strong>{item.name}</strong><span>{item.location}</span><small>{item.date}</small></span>
           <span className="find-status">Tersedia</span>

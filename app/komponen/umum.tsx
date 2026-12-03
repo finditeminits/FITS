@@ -7,9 +7,9 @@ type Tab = 'Beranda' | 'Laporan' | 'Temuan' | 'Profil';
 // Ikon navigasi bawaan Figma / UC-12
 const TAB: { label: Tab; href: string; ikon: string }[] = [
   { label: 'Beranda', href: '/', ikon: '/uc12/c9713.svg' },
-  { label: 'Laporan', href: '/uc08', ikon: '/uc12/5ab5d.svg' },
-  { label: 'Temuan', href: '/uc12', ikon: '/uc12/985aa.svg' },
-  { label: 'Profil', href: '/uc04', ikon: '/uc12/5c528.svg' },
+  { label: 'Laporan', href: '/laporan', ikon: '/uc12/5ab5d.svg' },
+  { label: 'Temuan', href: '/barang-temuan', ikon: '/uc12/985aa.svg' },
+  { label: 'Profil', href: '/profil', ikon: '/uc12/5c528.svg' },
 ];
 
 export function NavBawah({ aktif }: { aktif: Tab }) {

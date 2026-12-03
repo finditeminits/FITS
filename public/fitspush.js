@@ -10,5 +10,5 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const id = event.notification.data?.id;
-  event.waitUntil(self.clients.openWindow(typeof id === 'string' ? `/uc09?buka=${encodeURIComponent(id)}` : '/uc09'));
+  event.waitUntil(self.clients.openWindow(typeof id === 'string' ? `/notifikasi?buka=${encodeURIComponent(id)}` : '/notifikasi'));
 });
