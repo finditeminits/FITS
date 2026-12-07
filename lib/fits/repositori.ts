@@ -8,6 +8,7 @@ export type LampiranBukti = BuktiPendukung & { berkas?: Blob };
 // Kontrak data UC-12 sampai UC-14. Tampilan hanya bicara ke kontrak ini, bukan ke sumber datanya.
 export interface RepositoriFits {
   ambilDaftarPublik(): Promise<InfoPublik[]>;
+  ambilTemuanTerbaru(jumlah: number): Promise<InfoPublik[]>;
   ambilKategori(): Promise<string[]>;
   ambilLokasi(): Promise<string[]>;
   ambilLaporanPublik(idLaporan: string): Promise<{ info: InfoPublik; milikSendiri: boolean } | null>;

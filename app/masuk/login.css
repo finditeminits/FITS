@@ -9,9 +9,7 @@
 }
 
 .fits-logo {
-  @apply w-[96px] h-[80px] [background:white] [border:1px_solid_#dde1e7];
-  @apply rounded-[12px] grid place-items-center text-fits-navy text-[36px];
-  @apply font-extrabold;
+  @apply w-[96px] h-[96px] rounded-[20px];
 }
 
 .login-intro h2 {

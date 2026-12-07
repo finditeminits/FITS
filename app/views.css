@@ -1,7 +1,7 @@
 @reference "./tailwind.css";
 
 .view-phone {
-  @apply max-w-[390px] min-h-[844px] m-auto [background:var(--color-fits-surface)] flex flex-col text-fits-ink;
+  @apply max-w-[390px] min-h-[100dvh] m-auto [background:var(--color-fits-surface)] flex flex-col text-fits-ink;
 }
 
 .view-header {
@@ -122,7 +122,12 @@
 }
 
 .view-nav {
-  @apply h-[72px] shrink-0 flex [background:white] [border-top:1px_solid_#dde1e7];
+  @apply h-[72px] shrink-0 flex [background:white] [border-top:1px_solid_#dde1e7] sticky bottom-0 z-30;
+}
+
+/* Bar tombol tepat di atas navigasi ikut menempel, setinggi navigasi (72px) dari bawah layar. */
+.view-phone :is(.actions,.status-actions):has(+ nav) {
+  @apply sticky bottom-[72px] z-20;
 }
 
 .view-nav div,.view-nav a {
@@ -254,9 +259,11 @@
 }
 
 /* Bingkai halaman di layar lebar, sama dengan .home-phone di Beranda.
-   Pakai clip, bukan hidden: hidden mematikan sticky pada form pelaporan. */
+   Tingginya dikunci setinggi layar dan isinya bergulir di dalam, supaya sudut bulat atas-bawah
+   tetap terlihat pada halaman panjang dan sticky menempel ke bingkai. */
 @media(min-width:600px) {
   .view-phone,.phone {
-    @apply my-[20px] mx-auto [box-shadow:0_12px_35px_#17273820] rounded-[8px] overflow-clip;
+    @apply my-[20px] mx-auto h-[calc(100dvh-40px)] min-h-0 [box-shadow:0_12px_35px_#17273820] rounded-[8px]
+      overflow-x-hidden overflow-y-auto [scrollbar-width:thin];
   }
 }

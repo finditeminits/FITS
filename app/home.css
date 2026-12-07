@@ -10,9 +10,8 @@
     justify-between;
 }
 
-.home-brand {
-  @apply text-[#fff] no-underline text-[20px];
-  @apply font-[750];
+.home-brand img {
+  @apply block w-[48px] h-[48px] rounded-[12px];
 }
 
 .home-tools {
@@ -150,13 +149,16 @@
 }
 
 .find-status {
-  @apply flex-none self-end mb-[12px] rounded-[20px] [background:#d8f8e5] text-[#237248] py-[4px] px-[8px]
-    text-[10px];
-  @apply font-bold;
+  @apply flex-none self-end mb-[12px];
+}
+
+.home-recent-empty {
+  @apply m-0 [border:1px_dashed_#cbd2dc] rounded-[12px] [background:white] py-[24px] px-[16px] text-center
+    text-[12px] leading-[17px] text-fits-muted;
 }
 
 .home-nav {
-  @apply h-[64px] flex-none flex [background:white] [border-top:1px_solid_#dde1e7];
+  @apply h-[64px] flex-none flex [background:white] [border-top:1px_solid_#dde1e7] sticky bottom-0 z-30;
 }
 
 .home-nav a {
@@ -179,6 +181,7 @@
 
 @media(min-width:600px) {
   .home-phone {
-    @apply min-h-[844px] my-[20px] mx-auto [box-shadow:0_12px_35px_#17273820] rounded-[8px] overflow-hidden;
+    @apply h-[calc(100dvh-40px)] min-h-0 my-[20px] mx-auto [box-shadow:0_12px_35px_#17273820] rounded-[8px]
+      overflow-x-hidden overflow-y-auto [scrollbar-width:thin];
   }
 }

@@ -61,6 +61,13 @@ describe('daftar publik', () => {
     await expect(buatRepo().ambilDaftarPublik()).rejects.toThrow('database mati');
   });
 
+  test('temuan terbaru diurutkan dari waktu laporan dibuat dan dibatasi jumlahnya', async () => {
+    const hasil = await buatRepo().ambilTemuanTerbaru(3);
+    expect(hasil.map(x => x.id)).toEqual([ID_LAPORAN]);
+    expect(riwayat[0].kueri.get('order')).toBe('created_at.desc');
+    expect(riwayat[0].kueri.get('limit')).toBe('3');
+  });
+
   test('kategori dan lokasi diambil dari tabel master', async () => {
     rute['GET /rest/v1/kategori'] = () => ({ isi: [{ nama: 'Elektronik' }, { nama: 'Kunci' }] });
     rute['GET /rest/v1/lokasi'] = () => ({ isi: [{ nama: 'Perpustakaan' }] });

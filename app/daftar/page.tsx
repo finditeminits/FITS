@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { daftarAkun, periksaIsian } from './repository';
 import type { GalatIsian, IsianDaftar, NamaIsian } from './types';
+import logo from '../logo.png';
 
 const KOSONG: IsianDaftar = { nama: '', nrp: '', email: '', kataSandi: '', ulangan: '' };
 const KOLOM: { nama: NamaIsian; label: string; jenis: string; petunjuk: string; auto: string }[] = [
@@ -53,7 +54,7 @@ export default function DaftarAkun() {
     </header>
     <section className="view-content">
       <div className="flex flex-col items-center gap-1.5 pt-0 pb-1 text-center [&_h2]:mt-1.5 [&_h2]:mb-0 [&_h2]:text-xl [&_h2]:text-[#073a75] [&_p]:m-0 [&_p]:text-xs [&_p]:leading-[18px] [&_p]:text-gray-500">
-        <div className="grid h-[60px] w-24 place-items-center rounded-lg border border-[#dde1e7] bg-white text-[30px] font-extrabold text-[#073a75]">FITS</div>
+        <img className="h-[72px] w-[72px] rounded-2xl" src={logo.src} alt="Logo FITS" width={72} height={72} />
         <h2>Buat Akun FITS</h2>
         <p>Daftar dengan NRP dan email mahasiswa ITS yang sesuai.</p>
       </div>
