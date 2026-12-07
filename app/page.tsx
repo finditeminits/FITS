@@ -1,4 +1,9 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { supabase } from './supabase';
 import { SapaanBeranda } from './komponen/sapaan-beranda';
 import { Bertahap, KartuTautan, Muncul } from './komponen/gerak';
 import { LoncengNotifikasi } from './notifikasi/LoncengNotifikasi';
@@ -18,6 +23,25 @@ const navigation = [
 ];
 
 export default function Home() {
+  const router = useRouter();
+  // UC-02: Halaman Login jadi halaman awal; pengguna tanpa sesi diarahkan ke /masuk.
+  // 'memeriksa' menahan isi Beranda supaya tidak berkedip sebelum pengalihan.
+  const [sesi, setSesi] = useState<'memeriksa' | 'masuk' | 'kosong'>(supabase ? 'memeriksa' : 'masuk');
+
+  useEffect(() => {
+    if (!supabase) return;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_, sesiAuth) => {
+      setSesi(sesiAuth?.user ? 'masuk' : 'kosong');
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (sesi === 'kosong') router.replace('/masuk');
+  }, [sesi, router]);
+
+  if (sesi !== 'masuk') return <main className="home-phone"><p className="home-content" role="status">Memuat...</p></main>;
+
   return <main className="home-phone">
     <header className="home-header">
       <Link className="home-brand" href="/" aria-label="FITS Beranda">FITS</Link>

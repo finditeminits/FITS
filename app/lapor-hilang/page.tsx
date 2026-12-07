@@ -7,7 +7,8 @@ import { supabase } from '../supabase';
 import BarangSerupa from '../barang-serupa/BarangSerupa';
 import { NavBawah } from '../komponen/umum';
 import { LOKASI_LAIN, PilihanLokasi } from '../komponen/pilihan-lokasi';
-import { FotoPelaporan, JENIS_FOTO, KategoriPelaporan, KepalaPelaporan, LangkahPelaporan } from '../komponen/form-pelaporan';
+import { FotoPelaporan, JENIS_FOTO, KategoriPelaporan, KepalaPelaporan, LangkahPelaporan, PesanGalat } from '../komponen/form-pelaporan';
+import { validasiDataHilang, validasiLokasiHilang, type Galat } from '../komponen/validasi-pelaporan';
 import { TombolGerak } from '../komponen/gerak';
 
 const icons = '/icons/';
@@ -19,6 +20,7 @@ export default function Home() {
   const [category, setCategory] = useState('Dompet/KTP');
   const [photo, setPhoto] = useState<File | null>(null);
   const [notice, setNotice] = useState('');
+  const [galat, setGalat] = useState<Galat>({});
   const [step, setStep] = useState(1);
   const [location, setLocation] = useState('');
   const [customLocation, setCustomLocation] = useState('');
@@ -36,31 +38,42 @@ export default function Home() {
     setNotice(''); setPhoto(file);
   }
 
+  function hapusGalat(kunci: string) {
+    setGalat(sebelumnya => { if (!(kunci in sebelumnya)) return sebelumnya; const { [kunci]: _, ...sisa } = sebelumnya; return sisa; });
+  }
+
+  // UC-05 alt 4: simpan gagal, kembali ke Halaman Lapor Hilang dengan data tetap terisi agar bisa dikirim ulang.
+  function gagalSimpan(pesan: string) {
+    setSaving(false); setStep(1); setNotice(pesan);
+  }
+
   function lanjut(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (step === 1) {
       const data = new FormData(event.currentTarget);
       const barang = String(data.get('barang') || '').trim();
       const deskripsi = String(data.get('deskripsi') || '').trim();
-      if (!barang) { setNotice('Isi nama barang terlebih dahulu.'); return; }
-      if (!deskripsi) { setNotice('Isi deskripsi barang terlebih dahulu.'); return; }
+      const galatData = validasiDataHilang({ barang, deskripsi });
+      setGalat(galatData);
+      if (Object.keys(galatData).length) { setNotice(''); return; }
       setReport({ barang, deskripsi, tanggal: String(data.get('tanggal') || ''), merek: String(data.get('merek') || '').trim() });
-      setStep(2); setNotice(''); return;
+      setStep(2); setNotice(''); setGalat({}); return;
     }
     if (step === 2) {
-      if (location === LOKASI_LAIN && !lokasiBaru) { setNotice('Isi nama gedung atau area yang kamu lewati.'); return; }
-      if (!locations.length && !lokasiBaru) { setNotice('Tambahkan minimal satu lokasi yang kamu lewati.'); return; }
+      const galatLokasi = validasiLokasiHilang({ jumlahLokasi: locations.length, lokasiBaru, lokasiLain: location === LOKASI_LAIN });
+      setGalat(galatLokasi);
+      if (Object.keys(galatLokasi).length) { setNotice(''); return; }
       if (lokasiBaru) tambahLokasi();
-      setStep(3); setNotice(''); return;
+      setStep(3); setNotice(''); setGalat({}); return;
     }
   }
 
   async function simpan(idTemuan?: string) {
     if (saving) return;
-    if (!supabase) { setNotice('Konfigurasi Supabase belum tersedia.'); return; }
+    if (!supabase) { gagalSimpan('Konfigurasi Supabase belum tersedia.'); return; }
     setSaving(true);
     const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) { setNotice('Silakan masuk terlebih dahulu sebelum menyimpan laporan.'); setSaving(false); return; }
+    if (authError || !user) { gagalSimpan('Silakan masuk terlebih dahulu sebelum menyimpan laporan.'); return; }
     let photoPath: string | null = null;
     if (photo) {
       if (uploadedPhoto.current?.file === photo) {
@@ -69,7 +82,7 @@ export default function Home() {
         const extension = photo.type === 'image/png' ? 'png' : photo.type === 'image/webp' ? 'webp' : 'jpg';
         const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
         const { error: uploadError } = await supabase.storage.from('foto-kehilangan').upload(path, photo, { contentType: photo.type });
-        if (uploadError) { setNotice('Foto belum berhasil diunggah. Coba simpan lagi.'); setSaving(false); return; }
+        if (uploadError) { gagalSimpan('Foto belum berhasil diunggah. Coba kirim ulang laporan.'); return; }
         uploadedPhoto.current = { file: photo, path };
         photoPath = path;
       }
@@ -81,11 +94,8 @@ export default function Home() {
         p_deskripsi: report.deskripsi, p_barang_merek: report.merek,
         p_lokasi: locations, p_tanggal: report.tanggal || null, p_foto_path: photoPath,
       });
+      if (error || !nomor) { gagalSimpan('Kecocokan belum tersimpan. Periksa data, lalu kirim ulang laporan.'); return; }
       setSaving(false);
-      if (error || !nomor) {
-        setNotice('Kecocokan belum tersimpan. Coba lagi atau batalkan pilihan untuk melapor tanpa kecocokan.');
-        return;
-      }
       router.push(`/barang-temuan/${idTemuan}?cocok=1`);
       return;
     }
@@ -94,13 +104,14 @@ export default function Home() {
       barang_kategori: category, deskripsi: report.deskripsi,
       lokasi_dilewati: locations, tanggal_kehilangan: report.tanggal || null, foto_barang: photoPath,
     }).select('nomor_laporan').single();
+    if (error) { gagalSimpan('Laporan belum tersimpan. Periksa data dan kirim ulang laporan.'); return; }
     setSaving(false);
-    if (error) { setNotice('Laporan belum tersimpan. Periksa data dan coba lagi.'); return; }
     setNomorLaporan(data.nomor_laporan); setStep(4); setNotice('');
   }
 
   function tambahLokasi() {
     if (!lokasiBaru) return;
+    hapusGalat('lokasi');
     setLocations(sebelumnya => sebelumnya.some(item => item.toLowerCase() === lokasiBaru.toLowerCase())
       ? sebelumnya : [...sebelumnya, lokasiBaru]);
     setLocation('');
@@ -110,13 +121,13 @@ export default function Home() {
 
   return <main className="phone report-flow">
     <KepalaPelaporan judul={step === 3 ? 'Barang Serupa' : step === 4 ? 'Laporan Berhasil' : 'Lapor Hilang'}
-      langkah={step} sibuk={saving} kembali={step === 1 || step === 4 ? undefined : () => { setStep(step - 1); setNotice(''); }} />
-    <form method="post" onSubmit={lanjut}>
+      langkah={step} sibuk={saving} kembali={step === 1 || step === 4 ? undefined : () => { setStep(step - 1); setNotice(''); setGalat({}); }} />
+    <form method="post" onSubmit={lanjut} noValidate>
       <div className="content report-stage" hidden={step !== 1}>
         <LangkahPelaporan aktif={1} langkah={langkah} />
-        <label>Nama Barang <i>*</i><input required name="barang" placeholder="Contoh: Dompet kulit coklat" /></label>
+        <label>Nama Barang <i>*</i><input name="barang" placeholder="Contoh: Dompet kulit coklat" aria-invalid={galat.barang ? true : undefined} aria-describedby={galat.barang ? 'galat-barang' : undefined} onInput={() => hapusGalat('barang')} /><PesanGalat id="galat-barang" pesan={galat.barang} /></label>
         <KategoriPelaporan nilai={category} ubah={setCategory} />
-        <label>Deskripsi Barang <i>*</i><textarea name="deskripsi" placeholder="Jelaskan ciri barang yang hilang" /></label>
+        <label>Deskripsi Barang <i>*</i><textarea name="deskripsi" placeholder="Jelaskan ciri barang yang hilang" aria-invalid={galat.deskripsi ? true : undefined} aria-describedby={galat.deskripsi ? 'galat-deskripsi' : undefined} onInput={() => hapusGalat('deskripsi')} /><PesanGalat id="galat-deskripsi" pesan={galat.deskripsi} /></label>
         <label>Merek dan tipe <span className="report-optional">(opsional)</span><input name="merek" /><small>Informasi ini tidak ditampilkan ke publik.</small></label>
         <label>Tanggal kehilangan<input type="date" name="tanggal" /></label>
         <FotoPelaporan id="lost-photo" foto={photo} ubah={pilihFoto} />
@@ -125,8 +136,8 @@ export default function Home() {
         <LangkahPelaporan aktif={2} langkah={langkah} />
         <p className="intro">Tambahkan semua tempat yang kamu lewati. Kamu bisa menambahkan lebih dari satu lokasi.</p>
         <img className="map" src={icons + 'map.png'} alt="Ilustrasi peta lokasi" />
-        <PilihanLokasi nilai={location} ubah={nilai => { setLocation(nilai); setNotice(''); }} bolehLokasiLain />
-        {location === LOKASI_LAIN && <label>Nama lokasi <i>*</i><input value={customLocation} onChange={e => setCustomLocation(e.target.value)} placeholder="Contoh: DSI Lantai 2" /></label>}
+        <PilihanLokasi nilai={location} ubah={nilai => { setLocation(nilai); setNotice(''); hapusGalat('lokasi'); }} bolehLokasiLain galat={galat.lokasi} />
+        {location === LOKASI_LAIN && <label>Nama lokasi <i>*</i><input value={customLocation} aria-invalid={galat.lokasi && !lokasiBaru ? true : undefined} onChange={e => { setCustomLocation(e.target.value); hapusGalat('lokasi'); }} placeholder="Contoh: DSI Lantai 2" /></label>}
         <div className="location-row"><button type="button" disabled={!lokasiBaru} onClick={tambahLokasi}>Tambah Lokasi</button></div>
         {locations.length > 0 && <div className="report-route">
           <strong>Rute kehilangan</strong>

@@ -26,3 +26,7 @@
 .uc15-hasil.tidak { @apply border-[#fecaca] bg-[#fef2f2]; }
 .uc15-hasil img { @apply size-6; }
 .uc15-hasil strong { @apply text-[15px]; }
+.uc15-sebarang { @apply flex items-center justify-between gap-2 border-t border-solid border-[#eef0f3] py-2 text-xs; }
+.uc15-sebarang > div { @apply flex min-w-0 flex-col gap-0.5; }
+.uc15-sedang { @apply shrink-0 rounded-full bg-[#e8f0fb] px-2.5 py-1 text-[11px] font-semibold text-[#073a75]; }
+.uc15-periksa { @apply h-8 shrink-0 cursor-pointer rounded-lg border border-solid border-[#073a75] bg-white px-3 text-xs font-bold text-[#073a75] disabled:opacity-50; }

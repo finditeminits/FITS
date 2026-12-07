@@ -2,7 +2,7 @@
 // Jawaban rahasia hanya dikembalikan fungsi database khusus Petugas. Semua perubahan diperiksa ulang
 // dan dijalankan dalam satu transaksi oleh fungsi di database/sql/uc11_02_penerimaan_barang.sql.
 import { supabase } from '../supabase';
-import type { DataPenerimaan, PenyerahanMenunggu, PertanyaanPenemu } from './types';
+import type { DataPenerimaan, PenyerahanMenunggu, PertanyaanPenemu, PertanyaanValidasi } from './types';
 
 // Halaman Petugas: daftar Laporan Temuan berstatus Menunggu Penyerahan.
 export async function ambilMenungguPenyerahan(): Promise<PenyerahanMenunggu[]> {
@@ -42,6 +42,18 @@ export async function mintaGantiPertanyaan(idPertanyaan: string): Promise<string
 
 export function periksaCatatanIsi(catatan: string): string | null {
   return catatan.trim() ? null : 'Isi catatan isi Barang terlebih dahulu.';
+}
+
+// Alternate 2: tekanTombolTolakPenerimaan(alasan) -> status tetap Menunggu Penyerahan, tercatat di Riwayat Status
+export async function tolakPenerimaan(id: string, alasan: string): Promise<string | null> {
+  if (!supabase) return 'Konfigurasi Supabase belum tersedia.';
+  const { error } = await supabase.rpc('tolak_penerimaan_uc11', { p_id: id, p_alasan: alasan.trim() || null });
+  return error ? error.message : null;
+}
+
+// Alternate 3: masih ada pertanyaan yang menunggu diganti penemu (status Diganti)
+export function adaMenungguGanti(pertanyaan: PertanyaanValidasi[]): boolean {
+  return pertanyaan.some((p) => p.status === 'Diganti');
 }
 
 // Pertanyaan yang masih menunggu diganti penemu menahan tombol Terima Barang.

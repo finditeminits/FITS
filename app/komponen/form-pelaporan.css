@@ -259,3 +259,28 @@
     transition: none;
   }
 }
+
+/* UC-06: foto barang serupa sengaja terpotong agar hanya sebagian barang terlihat. */
+.similar-photo-crop {
+  @apply overflow-hidden;
+}
+
+.similar-photo-crop img {
+  @apply size-full object-cover;
+  transform: scale(1.8);
+  transform-origin: center;
+}
+
+/* UC-05 dan UC-07: penanda isian wajib yang kosong. */
+.report-flow [aria-invalid='true'],
+.report-flow .report-photo-picker[data-galat='true'] .upload {
+  @apply border-red-600 bg-red-50/40;
+}
+
+.report-flow .report-categories-invalid .categories button {
+  @apply border-red-600;
+}
+
+.report-field-error {
+  @apply mt-1 block text-xs font-normal leading-snug text-red-700;
+}

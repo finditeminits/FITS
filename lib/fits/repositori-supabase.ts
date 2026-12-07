@@ -11,7 +11,25 @@ type BarisLaporanPublik = {
 const KOLOM_LAPORAN = 'id, barang_nama, barang_kategori, foto_barang, lokasi, tanggal_penemuan, deskripsi, status_laporan, id_pos_drop_off, nama_pos_drop_off';
 const POLA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function petakanInfoPublik(baris: BarisLaporanPublik): InfoPublik {
+const FOTO_PENGGANTI = '/uc08/no-photo.svg';
+const MASA_BERLAKU_FOTO = 3600;
+const adalahUrlFoto = (foto: string) => /^(\/|https?:\/\/)/i.test(foto);
+
+// UC-12: foto di bucket privat 'foto-temuan' ditandatangani sekaligus. Yang gagal (policy belum ada, belum masuk) memakai foto pengganti.
+async function tandatanganiFoto(klien: SupabaseClient, baris: BarisLaporanPublik[]) {
+  const path = [...new Set(baris.map(b => b.foto_barang).filter(foto => foto && !adalahUrlFoto(foto)))];
+  const peta = new Map<string, string>();
+  if (!path.length) return peta;
+  try {
+    const { data } = await klien.storage.from('foto-temuan').createSignedUrls(path, MASA_BERLAKU_FOTO);
+    for (const item of data ?? []) if (item.path && item.signedUrl && !item.error) peta.set(item.path, item.signedUrl);
+  } catch {
+    // Jatuh ke foto pengganti.
+  }
+  return peta;
+}
+
+function petakanInfoPublik(baris: BarisLaporanPublik, fotoTertandatangani: Map<string, string> = new Map()): InfoPublik {
   return {
     id: baris.id,
     namaBarang: baris.barang_nama,
@@ -19,8 +37,7 @@ function petakanInfoPublik(baris: BarisLaporanPublik): InfoPublik {
     lokasi: baris.lokasi,
     tanggalPenemuan: baris.tanggal_penemuan,
     statusLaporan: baris.status_laporan,
-    // Foto yang masih berupa path Storage privat belum tersedia sebagai foto publik.
-    fotoBarang: /^(\/|https?:\/\/)/i.test(baris.foto_barang) ? baris.foto_barang : '/uc08/no-photo.svg',
+    fotoBarang: adalahUrlFoto(baris.foto_barang) ? baris.foto_barang : fotoTertandatangani.get(baris.foto_barang) ?? FOTO_PENGGANTI,
     deskripsi: baris.deskripsi,
   };
 }
@@ -52,7 +69,8 @@ export class RepositoriSupabase implements RepositoriFits {
 
   async ambilDaftarPublik() {
     const daftar = periksa(await this.klien.from('v_laporan_publik').select(KOLOM_LAPORAN)) as BarisLaporanPublik[];
-    return daftar.map(petakanInfoPublik);
+    const foto = await tandatanganiFoto(this.klien, daftar);
+    return daftar.map(baris => petakanInfoPublik(baris, foto));
   }
 
   async ambilKategori() {
@@ -70,7 +88,7 @@ export class RepositoriSupabase implements RepositoriFits {
     const { data: { user } } = await this.klien.auth.getUser();
     const milik = user ? await this.klien.from('laporan_temuan').select('id').eq('id', idLaporan).eq('id_pembuat', user.id).limit(1) : null;
     if (milik?.error) throw new Error(milik.error.message);
-    return { info: petakanInfoPublik(baris), milikSendiri: !!milik?.data?.length };
+    return { info: petakanInfoPublik(baris, await tandatanganiFoto(this.klien, [baris])), milikSendiri: !!milik?.data?.length };
   }
 
   async ambilPertanyaan(idLaporan: string): Promise<PertanyaanPublik[]> {
@@ -118,6 +136,6 @@ export class RepositoriSupabase implements RepositoriFits {
     const baris = klaim && await this.cariBarisLaporan(klaim.idLaporan);
     if (!klaim || !baris) return null;
     const posDropOff: PosDropOff = { id: baris.id_pos_drop_off ?? '', nama: baris.nama_pos_drop_off ?? '' };
-    return { klaim, info: petakanInfoPublik(baris), posDropOff };
+    return { klaim, info: petakanInfoPublik(baris, await tandatanganiFoto(this.klien, [baris])), posDropOff };
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bisaDiterima, periksaCatatanIsi } from './repository';
+import { adaMenungguGanti, bisaDiterima, periksaCatatanIsi } from './repository';
 import type { DataPenerimaan, StatusPertanyaan } from './types';
 
 function laporan(status: string, pertanyaan: StatusPertanyaan[]): DataPenerimaan {
@@ -17,6 +17,12 @@ describe('UC-11 Menerima Penyerahan Barang Temuan', () => {
     expect(bisaDiterima(laporan('Menunggu Penyerahan', ['Draf', 'Diganti']))).toBe(false);
     expect(bisaDiterima(laporan('Menunggu Penyerahan', ['Draf']))).toBe(false);
     expect(bisaDiterima(laporan('Tersedia', ['Tervalidasi', 'Tervalidasi']))).toBe(false);
+  });
+
+  it('adaMenungguGanti true selama ada pertanyaan Diganti', () => {
+    expect(adaMenungguGanti(laporan('Menunggu Penyerahan', ['Draf', 'Diganti']).pertanyaan)).toBe(true);
+    expect(adaMenungguGanti(laporan('Menunggu Penyerahan', ['Draf', 'Draf']).pertanyaan)).toBe(false);
+    expect(adaMenungguGanti([])).toBe(false);
   });
 
   it('catatan isi Barang wajib', () => {

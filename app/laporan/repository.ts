@@ -72,3 +72,12 @@ export function warnaStatus(status: string): string {
   if (status === 'Kadaluarsa' || status === 'Batal') return 'bg-red-100 text-red-700';
   return 'yellow';
 }
+
+// Keadaan daftar Laporan Saya (UC-08): belum punya laporan sama sekali beda dengan saringan tanpa hasil.
+// jumlahTotal = jumlah laporan tanpa saringan; null bila belum berhasil dimuat.
+export function keadaanDaftarLaporan(a: { jumlahTampil: number; jumlahTotal: number | null; jenis: string; status: string }): 'ada' | 'belum-punya' | 'saringan-kosong' {
+  if (a.jumlahTampil > 0) return 'ada';
+  const saringanAktif = a.jenis !== 'Semua' || a.status !== 'Semua';
+  if (a.jumlahTotal != null) return a.jumlahTotal > 0 ? 'saringan-kosong' : 'belum-punya';
+  return saringanAktif ? 'saringan-kosong' : 'belum-punya';
+}

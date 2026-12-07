@@ -41,3 +41,20 @@ export async function perpanjang(id: string, durasi: number, catatan: string): P
 export function formatTanggal(nilai: string): string {
   return new Date(`${nilai.slice(0, 10)}T00:00:00Z`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
+
+// RPC menolak laporan yang sudah lewat tanggal: 'Laporan sudah kadaluarsa, buat laporan baru'.
+export function isGalatKadaluarsa(pesan: string): boolean {
+  return /kadaluarsa/i.test(pesan);
+}
+
+export function urlDetailLaporan(id: string): string {
+  return `/laporan/${id}?jenis=Kehilangan`;
+}
+
+export function urlSetelahPerpanjang(id: string, tanggalBaru: string): string {
+  return `${urlDetailLaporan(id)}&diperpanjang=${encodeURIComponent(tanggalBaru)}`;
+}
+
+export function urlSetelahKadaluarsa(id: string): string {
+  return `${urlDetailLaporan(id)}&perpanjang=kadaluarsa`;
+}

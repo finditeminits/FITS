@@ -1,13 +1,20 @@
 // UC-15 Memverifikasi Klaim Barang: akses Supabase.
 // Jawaban rahasia penemu tidak bisa dibaca langsung; hanya fungsi database khusus Petugas yang mengembalikannya.
 import { supabase } from '../supabase';
-import type { AksesPetugas, DataVerifikasi, KlaimDiajukan } from './types';
+import type { AksesPetugas, DataVerifikasi, KlaimDiajukan, KlaimSebarang } from './types';
 
 export const PILIHAN_BUKTI_PENGUAT = [
   'Peragaan buka kunci perangkat elektronik.',
   'Anak kunci sesuai dengan Barang.',
-  'Kartu identitas sesuai ditemukan di dalam Barang.',
+  'Nama pengaju tertera pada kartu di dalam dompet.',
 ];
+
+// Alt UC-15: beberapa Pengguna mengklaim Barang yang sama. Tampil hanya bila klaim Diajukan lebih dari satu;
+// null bila kunci klaim_diajukan belum ada di respons (SQL belum diterapkan) sehingga halaman memakai klaim_lain.
+export function daftarKlaimSebarang(data: { klaim_diajukan?: KlaimSebarang[] }): KlaimSebarang[] | null {
+  const daftar = data.klaim_diajukan;
+  return daftar && daftar.length > 1 ? daftar : null;
+}
 
 export async function cekPetugas(): Promise<AksesPetugas> {
   if (!supabase) return 'tanpa-konfigurasi';

@@ -5,11 +5,12 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import PopupKeluar from '../komponen/popup-keluar';
 import { cekPetugas } from '../verifikasi-klaim/repository';
 import { ambilMenungguPenyerahan } from '../penerimaan-barang/repository';
 import type { PenyerahanMenunggu } from '../penerimaan-barang/types';
 import type { AksesPetugas } from '../verifikasi-klaim/types';
-import { ambilDataPetugas, JENIS_DOKUMENTASI, periksaDokumentasi, selesaikan, statusBerikutnya } from './repository';
+import { ambilDataPetugas, JENIS_DOKUMENTASI, jenisPratinjau, periksaDokumentasi, selesaikan, statusBerikutnya } from './repository';
 import type { DataPetugas, JenisDokumentasi, Pekerjaan } from './types';
 import './petugas.css';
 
@@ -28,9 +29,11 @@ function HalamanPetugas() {
   const [status, setStatus] = useState('');
   const [jenis, setJenis] = useState<JenisDokumentasi | ''>('');
   const [berkas, setBerkas] = useState<File | null>(null);
+  const [urlPratinjau, setUrlPratinjau] = useState('');
   const [galat, setGalat] = useState<string[]>([]);
   const [hasil, setHasil] = useState<Pekerjaan | null>(null);
   const [proses, setProses] = useState(false);
+  const [popupKeluar, setPopupKeluar] = useState(false);
 
   const muat = () => Promise.all([
     ambilDataPetugas().then(setData),
@@ -41,6 +44,15 @@ function HalamanPetugas() {
     cekPetugas().then(async (a) => { setAkses(a); if (a === 'petugas') await muat(); })
       .catch(() => setAkses('gagal'));
   }, []);
+
+  // UC-16: pratinjau Dokumentasi Serah Terima; object URL dilepas saat berkas diganti atau halaman ditutup.
+  useEffect(() => {
+    if (!berkas || !jenisPratinjau(berkas.type)) { setUrlPratinjau(''); return; }
+    const url = URL.createObjectURL(berkas);
+    setUrlPratinjau(url);
+    return () => URL.revokeObjectURL(url);
+  }, [berkas]);
+  const jenisBerkas = berkas ? jenisPratinjau(berkas.type) : null;
 
   function bukaDetail(p: Pekerjaan) {
     setDipilih(p); setStatus(''); setJenis(''); setBerkas(null); setGalat([]);
@@ -118,7 +130,7 @@ function HalamanPetugas() {
         {!isi.pekerjaan.length && <p className="officer-note">Tidak ada laporan yang menunggu serah terima.</p>}
       </>}
       {/* UC-17: Petugas keluar melalui menu Keluar di Halaman Petugas. */}
-      <Link href="/keluar?kembali=/petugas" className="uc16-tautan self-start !text-red-600">Keluar dari Akun</Link>
+      <button type="button" onClick={() => setPopupKeluar(true)} aria-haspopup="dialog" className="uc16-tautan cursor-pointer self-start border-0 bg-transparent p-0 !text-red-600">Keluar dari Akun</button>
     </section> : <>
       <section className="view-content officer-content status-detail">
         <article className="work-card"><div className="work-top"><div>
@@ -143,6 +155,9 @@ function HalamanPetugas() {
             <label htmlFor="berkas-serah-terima">Unggah Dokumentasi</label>
             <input id="berkas-serah-terima" className="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"
               onChange={(e) => setBerkas(e.target.files?.[0] ?? null)} /></div>
+          {urlPratinjau && jenisBerkas === 'gambar' && <figure className="uc16-pratinjau"><img src={urlPratinjau} alt={'Pratinjau ' + berkas?.name} /><figcaption>Pratinjau dokumentasi</figcaption></figure>}
+          {urlPratinjau && jenisBerkas === 'pdf' && <figure className="uc16-pratinjau"><object data={urlPratinjau} type="application/pdf" aria-label={'Pratinjau ' + berkas?.name}>
+            <span className="uc16-pdf">PDF • {berkas?.name}</span></object><figcaption>Pratinjau dokumentasi</figcaption></figure>}
         </div>
         {galat.length > 0 && <ul className="uc16-galat" role="alert">{galat.map((g) => <li key={g}>{g}</li>)}</ul>}
       </section>
@@ -155,6 +170,7 @@ function HalamanPetugas() {
     <nav className="view-nav officer-nav" aria-label="Navigasi petugas">{NAV.map(([ikon, label, href]) =>
       <Link key={label} href={href} className={label === 'Pekerjaan' ? 'active' : ''} aria-current={label === 'Pekerjaan' ? 'page' : undefined}><img src={'/uc16/' + ikon} alt="" /><span>{label}</span></Link>)}
     </nav>
+    {popupKeluar && <PopupKeluar onBatal={() => setPopupKeluar(false)} />}
   </main>;
 }
 
