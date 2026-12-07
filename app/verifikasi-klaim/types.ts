@@ -24,7 +24,7 @@ export type JawabanVerifikasi = {
 
 export type HasilVerifikasi = {
   hasil: 'Cocok' | 'Tidak Cocok';
-  nama_ktm: string;
+  identitas_ktm: string; // NRP pada KTM; verifikasi sebelum P-4 berisi nama
   bukti_penguat: string[];
   waktu: string;
   petugas: string;

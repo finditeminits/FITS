@@ -20,6 +20,10 @@ export type DataPetugas = {
   pekerjaan: Pekerjaan[];
   jumlah_tersedia: number;
   jumlah_terverifikasi: number;
+  nama_petugas?: string;
 };
+
+// Hasil fungsi ambil_riwayat_temuan_uc16
+export type RiwayatTemuan = { status: string; keterangan: string; waktu: string };
 
 export type JenisDokumentasi = 'Foto Penyerahan' | 'Tanda Tangan Digital';

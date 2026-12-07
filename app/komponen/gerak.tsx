@@ -13,21 +13,22 @@ export function PenyediaGerak({ children }: { children: ReactNode }) {
   return <MotionConfig reducedMotion="user" transition={{ duration: 0.45, ease: LANDAI }}>{children}</MotionConfig>;
 }
 
-// Masuk halaman: naik pelan sambil memudar.
+// Masuk halaman: naik pelan. Animasi tidak memakai opacity 0 supaya HTML dari server langsung
+// terlihat walaupun JavaScript belum selesai dimuat.
 export function TransisiHalaman({ children }: { children: ReactNode }) {
-  return <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: LANDAI }}>
+  return <motion.div initial={{ y: 14 }} animate={{ y: 0 }} transition={{ duration: 0.4, ease: LANDAI }}>
     {children}
   </motion.div>;
 }
 
 export function Muncul({ children, jeda = 0, className, dari = 12 }: { children: ReactNode; jeda?: number; className?: string; dari?: number }) {
-  return <motion.div className={className} initial={{ opacity: 0, y: dari }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: jeda, ease: LANDAI }}>
+  return <motion.div className={className} initial={{ y: dari }} animate={{ y: 0 }} transition={{ duration: 0.5, delay: jeda, ease: LANDAI }}>
     {children}
   </motion.div>;
 }
 
 const INDUK: Variants = { awal: {}, tampil: { transition: { staggerChildren: 0.07, delayChildren: 0.1 } } };
-const ANAK: Variants = { awal: { opacity: 0, y: 16, scale: 0.98 }, tampil: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.45, ease: LANDAI } } };
+const ANAK: Variants = { awal: { y: 16, scale: 0.98 }, tampil: { y: 0, scale: 1, transition: { duration: 0.45, ease: LANDAI } } };
 
 // Daftar yang anaknya muncul bergiliran.
 export function Bertahap({ children, className }: { children: ReactNode; className?: string }) {

@@ -7,14 +7,10 @@ import { supabase } from './supabase';
 import { SapaanBeranda } from './komponen/sapaan-beranda';
 import { Bertahap, KartuTautan, Muncul } from './komponen/gerak';
 import { LoncengNotifikasi } from './notifikasi/LoncengNotifikasi';
+import { TemuanTerbaru } from './komponen/temuan-terbaru';
+import { cekPetugas } from './verifikasi-klaim/repository';
 import './home.css';
 import logo from './logo.png';
-
-const recentFinds = [
-  { name: 'Dompet kulit coklat', location: 'DSI Lantai 2', date: '18 Sep 2026', image: '/uc12/4e0f2.png' },
-  { name: 'Kunci motor', location: 'Parkiran DSI', date: '18 Sep 2026', image: '/uc12/f88cc.png' },
-  { name: 'Laptop abu-abu', location: 'Perpustakaan', date: '17 Sep 2026', image: '/uc12/7eb19.png' },
-];
 
 const navigation = [
   { label: 'Beranda', href: '/', icon: '/icons/c9713.svg', active: true },
@@ -26,19 +22,26 @@ const navigation = [
 export default function Home() {
   const router = useRouter();
   // UC-02: Halaman Login jadi halaman awal; pengguna tanpa sesi diarahkan ke /masuk.
-  // 'memeriksa' menahan isi Beranda supaya tidak berkedip sebelum pengalihan.
-  const [sesi, setSesi] = useState<'memeriksa' | 'masuk' | 'kosong'>(supabase ? 'memeriksa' : 'masuk');
+  // UC-02 alternate 6: bagi Petugas, Halaman Petugas menggantikan Beranda.
+  // 'memeriksa' dan 'peran' menahan isi Beranda supaya tidak berkedip sebelum pengalihan.
+  const [sesi, setSesi] = useState<'memeriksa' | 'peran' | 'masuk' | 'kosong'>(supabase ? 'memeriksa' : 'masuk');
 
   useEffect(() => {
     if (!supabase) return;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_, sesiAuth) => {
-      setSesi(sesiAuth?.user ? 'masuk' : 'kosong');
+      setSesi((lama) => sesiAuth?.user ? (lama === 'masuk' ? 'masuk' : 'peran') : 'kosong');
     });
     return () => subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
     if (sesi === 'kosong') router.replace('/masuk');
+    if (sesi !== 'peran') return;
+    let aktif = true;
+    cekPetugas()
+      .then((akses) => { if (!aktif) return; if (akses === 'petugas') router.replace('/petugas'); else setSesi('masuk'); })
+      .catch(() => { if (aktif) setSesi('masuk'); });
+    return () => { aktif = false; };
   }, [sesi, router]);
 
   if (sesi !== 'masuk') return <main className="home-phone"><p className="home-content" role="status">Memuat...</p></main>;
@@ -67,13 +70,7 @@ export default function Home() {
       </Bertahap>
 
       <Muncul jeda={0.25} className="home-section-heading"><h2>Barang Temuan Terbaru</h2><Link href="/barang-temuan">Lihat Semua</Link></Muncul>
-      <Bertahap className="home-recent-list">
-        {recentFinds.map(item => <KartuTautan className="home-find-card" href="/barang-temuan" key={item.name} angkat={2}>
-          <img src={item.image} alt={item.name} />
-          <span className="find-copy"><strong>{item.name}</strong><span>{item.location}</span><small>{item.date}</small></span>
-          <span className="find-status">Tersedia</span>
-        </KartuTautan>)}
-      </Bertahap>
+      <TemuanTerbaru />
     </section>
 
     <nav className="home-nav" aria-label="Navigasi utama">

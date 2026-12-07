@@ -3,9 +3,9 @@
 // UC-17 Logout: Popup Keluar dari Akun (modal di atas Halaman Profil atau Halaman Petugas).
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { keluar } from '../keluar/repository';
+import { keluar, teksKeluar } from '../keluar/repository';
 
-export default function PopupKeluar({ onBatal }: { onBatal: () => void }) {
+export default function PopupKeluar({ onBatal, asal = '/profil' }: { onBatal: () => void; asal?: string }) {
   const router = useRouter();
   const tombolBatal = useRef<HTMLButtonElement>(null);
   const [proses, setProses] = useState(false);
@@ -40,7 +40,7 @@ export default function PopupKeluar({ onBatal }: { onBatal: () => void }) {
         <svg viewBox="0 0 24 24" className="h-7 w-7 fill-none stroke-current" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>
       </span>
       <h2 id="judul-keluar" className="m-0 text-base font-bold text-[#073a75]">Keluar dari Akun?</h2>
-      <p className="m-0 text-[13px] leading-5 text-gray-600">Kamu perlu masuk lagi untuk melaporkan atau mengklaim barang.</p>
+      <p className="m-0 text-[13px] leading-5 text-gray-600">{teksKeluar(asal)}</p>
       {galat && <p className="m-0 w-full rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700" role="alert">{galat}</p>}
       <div className="mt-1 grid w-full grid-cols-2 gap-2.5">
         <button type="button" ref={tombolBatal} onClick={batal} disabled={proses}

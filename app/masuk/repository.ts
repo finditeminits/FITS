@@ -3,6 +3,7 @@
 // tiga kali gagal memakai fungsi di database/sql/uc02_login.sql.
 import { isEmailITS, PESAN_EMAIL_ITS } from '../daftar/repository';
 import { supabase } from '../supabase';
+import { lepasLanggananAkunLain } from '../notifikasi/push';
 import type { GalatMasuk, HasilMasuk, IsianMasuk } from './types';
 
 const POLA_NRP = /^[0-9]{10}$/;
@@ -66,6 +67,8 @@ export async function masuk(isian: IsianMasuk, next: string | null): Promise<Has
   }
 
   await supabase.rpc('hapus_gagal_masuk_uc02');
+  // UC-09: di komputer bersama, langganan push akun sebelumnya dicabut. Galatnya tidak menggagalkan masuk.
+  await lepasLanggananAkunLain().catch(() => undefined);
   const tujuan = tujuanAman(next);
   if (tujuan) return { status: 'berhasil', tujuan, idAkun: data.user.id };
   // Alternate 6: akun Petugas menuju Halaman Petugas.

@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../supabase';
+import { unggahFotoLaporan } from '../komponen/foto-laporan';
 import BarangSerupa from '../barang-serupa/BarangSerupa';
 import { NavBawah } from '../komponen/umum';
 import { LOKASI_LAIN, PilihanLokasi } from '../komponen/pilihan-lokasi';
@@ -79,10 +80,8 @@ export default function Home() {
       if (uploadedPhoto.current?.file === photo) {
         photoPath = uploadedPhoto.current.path;
       } else {
-        const extension = photo.type === 'image/png' ? 'png' : photo.type === 'image/webp' ? 'webp' : 'jpg';
-        const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
-        const { error: uploadError } = await supabase.storage.from('foto-kehilangan').upload(path, photo, { contentType: photo.type });
-        if (uploadError) { gagalSimpan('Foto belum berhasil diunggah. Coba kirim ulang laporan.'); return; }
+        const path = await unggahFotoLaporan(supabase.storage, 'foto-kehilangan', photo);
+        if (!path) { gagalSimpan('Foto belum berhasil diunggah. Coba kirim ulang laporan.'); return; }
         uploadedPhoto.current = { file: photo, path };
         photoPath = path;
       }

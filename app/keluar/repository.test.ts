@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { halamanAsal } from './repository';
+import { halamanAsal, teksKeluar } from './repository';
 
 describe('UC-17 Logout', () => {
   it('Batal kembali ke Halaman Profil atau Halaman Petugas', () => {
@@ -11,5 +11,15 @@ describe('UC-17 Logout', () => {
     expect(halamanAsal('//situs-lain.com')).toBe('/');
     expect(halamanAsal('https://situs-lain.com')).toBe('/');
     expect(halamanAsal(null)).toBe('/');
+  });
+});
+
+describe('UC-17 teks Popup Keluar dari Akun', () => {
+  it('Petugas mendapat teks tentang pekerjaan Petugas', () => {
+    expect(teksKeluar('/petugas')).toMatch(/penerimaan dan serah terima/);
+  });
+  it('Pengguna tetap mendapat teks melapor dan mengklaim', () => {
+    expect(teksKeluar('/profil')).toMatch(/melaporkan atau mengklaim/);
+    expect(teksKeluar('/')).toMatch(/melaporkan atau mengklaim/);
   });
 });

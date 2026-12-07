@@ -4,24 +4,24 @@
 // Halaman Petugas juga memuat daftar Menunggu Penyerahan (UC-11) dan menu Keluar (UC-17).
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import PopupKeluar from '../komponen/popup-keluar';
+import { usePesanSekali } from '../komponen/pesan-sekali';
 import { cekPetugas } from '../verifikasi-klaim/repository';
+import PencarianKlaim from '../verifikasi-klaim/pencarian-klaim';
 import { ambilMenungguPenyerahan } from '../penerimaan-barang/repository';
 import type { PenyerahanMenunggu } from '../penerimaan-barang/types';
 import type { AksesPetugas } from '../verifikasi-klaim/types';
-import { ambilDataPetugas, JENIS_DOKUMENTASI, jenisPratinjau, periksaDokumentasi, selesaikan, statusBerikutnya } from './repository';
-import type { DataPetugas, JenisDokumentasi, Pekerjaan } from './types';
+import { ambilDataPetugas, ambilRiwayatTemuan, JENIS_DOKUMENTASI, jenisPratinjau, NAV_PETUGAS, periksaDokumentasi, ringkasJumlah, selesaikan, statusBerikutnya } from './repository';
+import type { DataPetugas, JenisDokumentasi, Pekerjaan, RiwayatTemuan } from './types';
 import './petugas.css';
-
-const NAV = [['863b8.svg', 'Beranda', '/'], ['c3699.svg', 'Pekerjaan', '/petugas'], ['0685c.svg', 'Barang', '/verifikasi-klaim'], ['1d0ab.svg', 'Profil', '/profil']];
 
 function tanggal(nilai: string) {
   return new Date(nilai).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
 }
 
 function HalamanPetugas() {
-  const params = useSearchParams();
+  // Hasil Terima Barang atau Tolak Penerimaan dari UC-11, tampil sekali.
+  const pesan = usePesanSekali(['diterima', 'penerimaan', 'nomor'] as const);
   const [akses, setAkses] = useState<AksesPetugas | null>(null);
   const [penyerahan, setPenyerahan] = useState<PenyerahanMenunggu[] | string | null>(null);
   const [data, setData] = useState<DataPetugas | string | null>(null);
@@ -32,6 +32,7 @@ function HalamanPetugas() {
   const [urlPratinjau, setUrlPratinjau] = useState('');
   const [galat, setGalat] = useState<string[]>([]);
   const [hasil, setHasil] = useState<Pekerjaan | null>(null);
+  const [riwayatHasil, setRiwayatHasil] = useState<RiwayatTemuan[] | string | null>(null);
   const [proses, setProses] = useState(false);
   const [popupKeluar, setPopupKeluar] = useState(false);
 
@@ -67,7 +68,9 @@ function HalamanPetugas() {
     try {
       const pesan = await selesaikan(dipilih.id_klaim, jenis, berkas);
       if (pesan) { setGalat([pesan]); return; }
-      setHasil(dipilih); setDipilih(null);
+      setHasil(dipilih); setDipilih(null); setRiwayatHasil(null);
+      // Halaman Petugas-Pembaruan Berhasil: Riwayat Status laporan yang baru diserahkan.
+      ambilRiwayatTemuan(dipilih.id_laporan).then(setRiwayatHasil).catch(() => setRiwayatHasil('Riwayat Status belum bisa dimuat.'));
       await muat();
     } catch {
       setGalat(['Terjadi gangguan koneksi. Muat ulang halaman untuk memeriksa status laporan.']);
@@ -77,6 +80,10 @@ function HalamanPetugas() {
   }
 
   const isi = typeof data === 'object' && data ? data : null;
+
+  function waktuRiwayat(nilai: string) {
+    return new Date(nilai).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' WIB';
+  }
 
   return <main className="view-phone uc16">
     <header className="view-header officer-header">
@@ -92,16 +99,23 @@ function HalamanPetugas() {
       {akses === 'gagal' && <p className="uc16-galat" role="alert">Akses Petugas belum bisa diperiksa. Muat ulang halaman untuk mencoba lagi.</p>}
       {akses === 'bukan-petugas' && <p className="uc16-galat" role="alert">Halaman ini khusus untuk Petugas.</p>}
     </section> : !dipilih ? <section className="view-content officer-content">
-      <div className="greeting"><h2>Halo, Petugas!</h2><p>Pekerjaan serah terima barang</p></div>
-      {params.get('diterima') && <p className="uc16-berhasil" role="status">Barang {params.get('diterima')} berhasil diterima. Status laporan kini Tersedia.</p>}
-      {params.get('penerimaan') === 'ditolak' && <p className="uc16-galat" role="status">Penerimaan {params.get('nomor') || 'barang'} ditolak. Status laporan tetap Menunggu Penyerahan.</p>}
+      <div className="greeting"><h2>Halo, {isi?.nama_petugas ?? 'Petugas'}!</h2><p>Pekerjaan serah terima barang</p></div>
+      {pesan.diterima && <p className="uc16-berhasil" role="status">Barang {pesan.diterima} berhasil diterima. Status laporan kini Tersedia.</p>}
+      {pesan.penerimaan === 'ditolak' && <p className="uc16-galat" role="status">Penerimaan {pesan.nomor || 'barang'} ditolak. Status laporan tetap Menunggu Penyerahan.</p>}
       {typeof data === 'string' && <p className="uc16-galat" role="alert">{data}</p>}
+      {data === null && <p className="officer-note" role="status">Memuat pekerjaan...</p>}
       {hasil && <>
         <p className="uc16-berhasil" role="status">Status laporan berhasil diperbarui menjadi Selesai.</p>
         <article className="work-card claim-card">
           <strong>Hasil Pembaruan</strong>
           <div className="work-status"><span>{hasil.barang_nama} • {hasil.nomor_laporan}</span><span className="badge green">Selesai</span></div>
           <p>{hasil.pos_drop_off ?? 'Pos Drop-off'} • Klaim {hasil.nomor_pengajuan}</p>
+          <strong>Riwayat Status</strong>
+          {riwayatHasil === null && <p className="officer-note" role="status">Memuat riwayat...</p>}
+          {typeof riwayatHasil === 'string' && <p className="uc16-galat" role="alert">{riwayatHasil}</p>}
+          {Array.isArray(riwayatHasil) && <ol className="m-0 flex list-none flex-col gap-1.5 p-0 text-xs">{riwayatHasil.map((r, i) =>
+            <li key={i} className="flex flex-col"><b>{r.status}</b><span className="text-gray-600">{r.keterangan} • {waktuRiwayat(r.waktu)}</span></li>)}</ol>}
+          <Link href={`/penerimaan-barang/${hasil.id_laporan}`} className="uc16-tautan">Lihat Detail Laporan</Link>
         </article>
       </>}
       {isi && <>
@@ -110,8 +124,10 @@ function HalamanPetugas() {
           <div><strong>{isi.jumlah_tersedia}</strong><span>Barang Tersedia</span></div>
           <div><strong>{isi.jumlah_terverifikasi}</strong><span>Klaim Terverifikasi</span></div>
         </div>
-        <Link href="/verifikasi-klaim" className="uc16-tautan">Verifikasi Klaim (UC-15)</Link>
-        <div className="work-heading"><h2>Menunggu Penyerahan</h2><span>{Array.isArray(penyerahan) ? penyerahan.length : 0} laporan</span></div>
+        {/* UC-15: Verifikasi Klaim dimulai dari Halaman Petugas. */}
+        <div className="work-heading"><h2>Verifikasi Klaim</h2></div>
+        <PencarianKlaim />
+        <div className="work-heading"><h2>Menunggu Penyerahan</h2><span>{typeof penyerahan === 'string' ? '' : ringkasJumlah(penyerahan, 'laporan')}</span></div>
         {typeof penyerahan === 'string' && <p className="uc16-galat" role="alert">{penyerahan}</p>}
         {Array.isArray(penyerahan) && penyerahan.map((l) => <article className="work-card" key={l.id}>
           <div className="work-top"><div><h3>{l.barang_nama}</h3><p>{l.barang_kategori} • {l.lokasi}</p><p>Dilaporkan {tanggal(l.created_at)}</p><p>{l.nomor_laporan}</p></div></div>
@@ -167,10 +183,10 @@ function HalamanPetugas() {
       </div>
     </>}
 
-    <nav className="view-nav officer-nav" aria-label="Navigasi petugas">{NAV.map(([ikon, label, href]) =>
+    <nav className="view-nav officer-nav" aria-label="Navigasi petugas">{NAV_PETUGAS.map(({ ikon, label, href }) =>
       <Link key={label} href={href} className={label === 'Pekerjaan' ? 'active' : ''} aria-current={label === 'Pekerjaan' ? 'page' : undefined}><img src={'/uc16/' + ikon} alt="" /><span>{label}</span></Link>)}
     </nav>
-    {popupKeluar && <PopupKeluar onBatal={() => setPopupKeluar(false)} />}
+    {popupKeluar && <PopupKeluar asal="/petugas" onBatal={() => setPopupKeluar(false)} />}
   </main>;
 }
 

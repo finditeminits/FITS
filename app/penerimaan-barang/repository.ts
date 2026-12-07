@@ -4,6 +4,9 @@
 import { supabase } from '../supabase';
 import type { DataPenerimaan, PenyerahanMenunggu, PertanyaanPenemu, PertanyaanValidasi } from './types';
 
+// Pemeriksaan tatap muka bisa lebih dari 5 menit; tautan Foto Barang harus tetap bisa dibuka sampai selesai.
+const MASA_TAUTAN_DETIK = 60 * 60;
+
 // Halaman Petugas: daftar Laporan Temuan berstatus Menunggu Penyerahan.
 export async function ambilMenungguPenyerahan(): Promise<PenyerahanMenunggu[]> {
   if (!supabase) return [];
@@ -22,7 +25,7 @@ export async function ambilPenerimaan(id: string): Promise<DataPenerimaan | null
   // Foto Barang ada di bucket privat; Petugas membukanya lewat tautan sementara.
   if (!laporan.foto_barang) return { ...laporan, url_foto: null };
   if (/^(\/|https?:\/\/)/i.test(laporan.foto_barang)) return { ...laporan, url_foto: laporan.foto_barang };
-  const { data: tautan } = await supabase.storage.from('foto-temuan').createSignedUrl(laporan.foto_barang, 300);
+  const { data: tautan } = await supabase.storage.from('foto-temuan').createSignedUrl(laporan.foto_barang, MASA_TAUTAN_DETIK);
   return { ...laporan, url_foto: tautan?.signedUrl ?? null };
 }
 
@@ -88,6 +91,11 @@ export async function gantiPertanyaan(idPertanyaan: string, teks: string, jawaba
   if (!teks.trim() || !jawaban.trim()) return 'Isi pertanyaan dan jawabannya.';
   const { error } = await supabase.rpc('ganti_pertanyaan_uc11', { p_id_pertanyaan: idPertanyaan, p_teks: teks.trim(), p_jawaban: jawaban.trim() });
   return error ? error.message : null;
+}
+
+// F-6: batas penyerahan 24 jam sejak laporan dibuat (UC-07). Lewat batas, laporan akan dibatalkan otomatis.
+export function lewatBatas(batas: string | null, sekarang: Date = new Date()): boolean {
+  return !!batas && new Date(batas).getTime() < sekarang.getTime();
 }
 
 export function waktuWIB(nilai: string): string {

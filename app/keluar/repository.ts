@@ -7,6 +7,13 @@ export function halamanAsal(kembali: string | null): string {
   return kembali && /^\/(?![/\\])/.test(kembali) && !/[\\\s]/.test(kembali) ? kembali : '/';
 }
 
+// Teks Popup Keluar dari Akun. Petugas tidak melapor atau mengklaim barang.
+export function teksKeluar(asal: string): string {
+  return asal === '/petugas'
+    ? 'Kamu perlu masuk lagi untuk mengelola penerimaan dan serah terima barang.'
+    : 'Kamu perlu masuk lagi untuk melaporkan atau mengklaim barang.';
+}
+
 // tekanTombolKeluar() -> akhiriSesi() -> tampilkanHalamanLogin()
 export async function keluar(): Promise<string | null> {
   if (!supabase) return null;

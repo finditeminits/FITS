@@ -30,6 +30,12 @@ create policy "Foto temuan: lihat petugas" on storage.objects
   for select to authenticated
   using (bucket_id = 'foto-temuan' and public.is_petugas());
 
+-- Laporan lama yang masih Menunggu Penyerahan punya pertanyaan Aktif dari sebelum UC-11. Pertanyaan itu
+-- belum pernah divalidasi Petugas, jadi dikembalikan ke Draf agar bisa divalidasi dan diterima seperti laporan baru.
+update public.pertanyaan_verifikasi pv set status = 'Draf'
+  from public.laporan_temuan t
+  where t.id = pv.id_laporan and t.status_laporan::text = 'Menunggu Penyerahan' and pv.status::text = 'Aktif';
+
 -- Pertanyaan yang tampil untuk pengklaim (UC-14): Aktif (data lama) atau Tervalidasi oleh UC-11.
 -- Kolom dan urutannya sama dengan view asal di migrasi UC-14, jadi aplikasi tidak berubah.
 create or replace view public.v_pertanyaan_publik as

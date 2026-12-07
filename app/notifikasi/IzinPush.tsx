@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { aktifkanPush, nonaktifkanPush, siapkanPush } from './push';
+import { aktifkanPush, nonaktifkanPush, perangkatMilikSaya, siapkanPush } from './push';
 
 export function PeringatanIzinPush() {
   const [ditolak, setDitolak] = useState(false);
@@ -39,9 +39,10 @@ export default function IzinPush() {
       if (!terpasang) return;
       if (!hasil) { setKeadaan('tidak-didukung'); return; }
       const langganan = await hasil.pendaftaran.pushManager.getSubscription();
+      const milikSaya = langganan ? await perangkatMilikSaya(langganan.endpoint) : false;
       if (!terpasang) return;
       setPengaturan(hasil);
-      setAktif(Notification.permission === 'granted' && !!langganan);
+      setAktif(Notification.permission === 'granted' && milikSaya === true);
       setKeadaan('siap');
     }).catch(() => { if (terpasang) setKeadaan('gagal'); });
     return () => { terpasang = false; };

@@ -32,11 +32,10 @@ begin
     where id = p_id_temuan
   ) then raise exception 'Laporan temuan yang dipilih sudah tidak tersedia untuk dicocokkan'; end if;
 
-  if p_foto_path is not null and (
-    split_part(p_foto_path, '/', 1) <> v_user::text or not exists (
-      select 1 from storage.objects where bucket_id = 'foto-kehilangan' and name = p_foto_path
-    )
-  ) then raise exception 'Foto barang tidak ditemukan'; end if;
+  -- foto_acak_milik_saya ada di penyesuaian_spesifikasi_uc.sql bagian J.
+  if p_foto_path is not null and not public.foto_acak_milik_saya('foto-kehilangan', p_foto_path) then
+    raise exception 'Foto barang tidak ditemukan';
+  end if;
 
   insert into public.laporan_kehilangan (
     id_pembuat, barang_nama, barang_kategori, deskripsi, barang_merek,

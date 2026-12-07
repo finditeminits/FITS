@@ -36,9 +36,52 @@ pembuat Laporan Temuan. Jalankan ulang file ini di SQL Editor setelah
 
 `pg_cron` dan dua jadwal UC-09/UC-10 sudah aktif pada Project FITS.
 
+## Perbaikan QC Desember 2026
+
+Jalankan setelah `penyesuaian_spesifikasi_uc.sql` (yang sendiri dijalankan setelah `uc11_01` dan `uc11_02`).
+Jalankan berurutan di SQL Editor, satu file untuk satu kali Run. Semua file aman dijalankan ulang.
+
+| No | SQL | Keperluan |
+| --- | --- | --- |
+| 1 | `uc07_03_batas_penyerahan.sql` | Laporan Temuan lewat batas penyerahan 24 jam menjadi Batal (pg_cron setiap jam) |
+| 2 | `integrasi_hak_laporan_kehilangan.sql` | Pengguna hanya boleh mengisi kolom data barang Laporan Kehilangan |
+| 3 | `integrasi_klaim_uc14.sql` | Nomor Pengajuan Klaim mulai 0001 setiap hari dan tidak terpotong |
+| 4 | `integrasi_foto_publik_uc12.sql` | View publik tidak menampilkan Laporan Temuan berstatus Batal dan tidak mengirim path foto lama yang memuat id akun |
+| 5 | `uc09_02_push_perangkat.sql` | Aman dijalankan ulang; jadwal push langsung memakai JWT; di komputer bersama, status dan kepemilikan notifikasi perangkat mengikuti akun yang sedang masuk |
+| 6 | `penyesuaian_spesifikasi_uc.sql` (jalankan ulang) | Klaim lain ditolak setelah satu klaim Cocok; Petugas tidak dapat memverifikasi klaimnya sendiri; pertanyaan Dihapus tidak tampil di Halaman Verifikasi Klaim; Foto Barang disimpan dengan nama acak tanpa id akun dan Barang Serupa hanya bisa membaca potongan fotonya; Petugas mencocokkan NRP pada KTM, bukan nama |
+| 7 | `uc16_02_pembaruan_status.sql` (jalankan ulang) | Petugas tidak dapat menyerahkan barang dari klaimnya sendiri; setelah serah terima, Laporan Kehilangan pemilik yang tertaut ke barang itu menjadi Selesai; angka Klaim Terverifikasi hanya menghitung barang yang menunggu serah terima; nama Petugas dan Riwayat Status untuk Halaman Petugas |
+| 8 | `uc11_02_penerimaan_barang.sql` (jalankan ulang) | Laporan lama Menunggu Penyerahan dengan pertanyaan Aktif dikembalikan ke Draf agar bisa diterima Petugas |
+| 9 | `uc06_02_kecocokan.sql` (jalankan ulang) | Laporan Kehilangan yang langsung dicocokkan menerima foto bernama acak beserta potongannya |
+
+Nomor 3 juga menolak klaim dari akun Petugas dan klaim dengan lebih dari 5 Bukti Pendukung.
+
+Setelah nomor 6, jangan jalankan ulang `uc15_02_verifikasi_klaim.sql`: fungsi verifikasi klaim di
+file itu versi lama dan akan gagal karena nama parameternya sudah berubah.
+
+Jalankan nomor 6 dan 9 pada waktu yang sama dengan deploy aplikasi versi ini. Aplikasi lama mengunggah
+foto ke folder id akun, yang ditolak setelah SQL ini berjalan. Aplikasi baru mengunggah foto bernama
+acak, yang ditolak SQL lama. Setelah keduanya aktif, coba sekali Lapor Temuan dengan foto untuk
+memastikan unggahan dan fotonya di Daftar Barang Temuan tampil. Foto laporan lama tetap tersimpan,
+tetapi di Daftar Barang Temuan dan Barang Serupa diganti foto pengganti.
+
+## Batasan yang diketahui: penahanan login UC-02
+
+Penahanan "5 menit setelah 3 kali gagal" di `uc02_login.sql` adalah fitur aplikasi FITS, bukan
+pengamanan server.
+
+- Aplikasi memeriksa penahanan sebelum memanggil Supabase Auth. Orang yang memanggil Supabase Auth
+  langsung, tanpa web FITS, tidak ikut tertahan.
+- `catat_gagal_masuk_uc02` harus bisa dipanggil tanpa login, karena kegagalan dicatat sebelum ada sesi.
+  Akibatnya orang lain bisa sengaja membuat sebuah akun tertahan 5 menit di web FITS. Email mahasiswa
+  sama dengan NRP, jadi mudah ditebak. Kata sandi dan isi akun tetap aman.
+- Perlindungan utama dari tebak kata sandi adalah rate limit Supabase Auth (Authentication, lalu Rate
+  Limits di dashboard Supabase).
+- Penahanan di server memerlukan login lewat Edge Function atau Auth Hook Supabase. Itu belum dikerjakan
+  karena perlu deploy dan diuji di Project FITS; kalau salah, semua pengguna bisa gagal masuk.
+
 ## UC-09 Notifikasi Perangkat
 
-Jalankan `uc09_02_push_perangkat.sql` dan `uc09_03_jwt_worker.sql` setelah skema notifikasi dan `pg_cron` tersedia. Kedua migrasi sudah diterapkan di Project FITS. Deploy `supabase/functions/kirim-push-uc09` dengan verifikasi JWT aktif.
+Isi empat entri Vault di bawah ini lebih dulu, lalu jalankan `uc09_02_push_perangkat.sql`. File ini sudah berisi jadwal ber-JWT; `uc09_03_jwt_worker.sql` tetap boleh dijalankan sesudahnya dan hasilnya sama. Keduanya aman dijalankan ulang dan sudah diterapkan di Project FITS. Deploy `supabase/functions/kirim-push-uc09` dengan verifikasi JWT aktif.
 
 Jadwal pengiriman memakai empat entri Vault. Nilai `fits_uc09_url` berisi URL proyek, `fits_uc09_anon_jwt` berisi kunci anon JWT proyek yang masih aktif, `fits_uc09_worker` berisi token acak 32 byte dalam format heksadesimal, dan `fits_uc09_vapid` berisi JSON dengan `subject`, `publicKey`, serta `privateKey`. Kunci VAPID dipertahankan agar perangkat yang sudah terdaftar tetap dapat menerima push.
 

@@ -2,7 +2,20 @@
 // Dokumentasi diunggah ke bucket privat dokumentasi-serah-terima, lalu fungsi
 // selesaikan_serah_terima_uc16 memeriksa semuanya dan mengubah status menjadi Selesai dalam satu transaksi.
 import { supabase } from '../supabase';
-import type { DataPetugas, JenisDokumentasi } from './types';
+import type { DataPetugas, JenisDokumentasi, RiwayatTemuan } from './types';
+
+// UC-02 alternate 6: bagi Petugas, Halaman Petugas menggantikan Beranda.
+export const NAV_PETUGAS = [
+  { ikon: '863b8.svg', label: 'Beranda', href: '/petugas' },
+  { ikon: 'c3699.svg', label: 'Pekerjaan', href: '/petugas' },
+  { ikon: '0685c.svg', label: 'Barang', href: '/verifikasi-klaim' },
+  { ikon: '1d0ab.svg', label: 'Profil', href: '/profil' },
+] as const;
+
+// Selama daftar belum dimuat, jumlah ditulis Memuat... supaya tidak terbaca 0.
+export function ringkasJumlah(daftar: readonly unknown[] | null, satuan: string): string {
+  return daftar ? `${daftar.length} ${satuan}` : 'Memuat...';
+}
 
 export const JENIS_DOKUMENTASI: JenisDokumentasi[] = ['Foto Penyerahan', 'Tanda Tangan Digital'];
 const EKSTENSI_BERKAS: Record<string, string> = {
@@ -22,6 +35,14 @@ export async function ambilDataPetugas(): Promise<DataPetugas | string> {
   const { data, error } = await supabase.rpc('ambil_pekerjaan_uc16');
   if (error) return 'Data belum bisa dimuat: ' + error.message;
   return data as DataPetugas;
+}
+
+// F-7: Riwayat Status laporan yang baru diserahkan, untuk Halaman Petugas-Pembaruan Berhasil.
+export async function ambilRiwayatTemuan(idLaporan: string): Promise<RiwayatTemuan[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc('ambil_riwayat_temuan_uc16', { p_id_laporan: idLaporan });
+  if (error) throw error;
+  return (data ?? []) as RiwayatTemuan[];
 }
 
 // Status berikutnya yang boleh dipilih untuk laporan berstatus Diklaim

@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { cekPetugas } from '../../verifikasi-klaim/repository';
 import type { AksesPetugas } from '../../verifikasi-klaim/types';
-import { ambilPenerimaan, gantiPos, tolakPenerimaan as tolakPenerimaanRepo, waktuWIB } from '../repository';
+import { ambilPenerimaan, gantiPos, lewatBatas, tolakPenerimaan as tolakPenerimaanRepo, waktuWIB } from '../repository';
 import type { DataPenerimaan } from '../types';
 import '../penerimaan-barang.css';
 
@@ -71,6 +71,10 @@ export default function PenerimaanBarang() {
       {akses === 'petugas' && laporan === null && !galatMuat && <p className="uc11-info">Laporan Temuan tidak ditemukan.</p>}
       {akses === 'petugas' && laporan && <>
         {laporan.status_laporan !== 'Menunggu Penyerahan' && <p className="uc11-peringatan">Laporan ini berstatus {laporan.status_laporan} dan tidak menunggu penyerahan.</p>}
+        {/* UC-07/UC-11: penemu menyerahkan Barang paling lambat 24 jam setelah melapor. */}
+        {laporan.status_laporan === 'Menunggu Penyerahan' && laporan.batas_penyerahan && (lewatBatas(laporan.batas_penyerahan)
+          ? <p className="uc11-galat" role="alert">Batas penyerahan sudah lewat sejak {waktuWIB(laporan.batas_penyerahan)}. Laporan akan dibatalkan Sistem bila belum diterima.</p>
+          : <p className="uc11-peringatan">Batas penyerahan barang: 24 jam, sampai {waktuWIB(laporan.batas_penyerahan)}.</p>)}
         <article className="uc11-kartu">
           {laporan.url_foto ? <img className="uc11-foto" src={laporan.url_foto} alt={`Foto ${laporan.barang_nama}`} /> : <div className="uc11-foto grid place-items-center text-xs text-gray-500">Foto belum tersedia</div>}
           <h2>{laporan.barang_nama}</h2>

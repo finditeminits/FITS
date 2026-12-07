@@ -28,6 +28,25 @@ export async function aktifkanPush(pendaftaran: ServiceWorkerRegistration, kunci
   }
 }
 
+// Komputer bersama (PC lab): langganan push dimiliki browser, bukan akun. Tombol hanya menyatakan aktif kalau
+// langganan ini terdaftar atas akun yang sedang masuk. null berarti status belum bisa dipastikan.
+export async function perangkatMilikSaya(endpoint: string): Promise<boolean | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('perangkat_milik_saya_uc09', { p_endpoint: endpoint });
+  return error ? null : data === true;
+}
+
+export async function lepasJikaBukanMilikSaya(langganan?: Pick<PushSubscription, 'endpoint' | 'unsubscribe'> | null) {
+  if (langganan && await perangkatMilikSaya(langganan.endpoint) === false) await langganan.unsubscribe();
+}
+
+// Dipanggil setelah masuk: push akun lain yang masih terdaftar di browser ini tidak lagi muncul di sini.
+export async function lepasLanggananAkunLain() {
+  if (!mendukungPush()) return;
+  const pendaftaran = await navigator.serviceWorker.getRegistration('/fitspush.js');
+  await lepasJikaBukanMilikSaya(await pendaftaran?.pushManager.getSubscription());
+}
+
 export async function nonaktifkanPush() {
   if (!supabase || !mendukungPush()) return;
   const pendaftaran = await navigator.serviceWorker.getRegistration('/fitspush.js');

@@ -9,6 +9,7 @@ import { FotoPelaporan, JENIS_FOTO, KategoriPelaporan, KepalaPelaporan, LangkahP
 import { validasiDataTemuan, validasiLokasiTemuan, validasiPertanyaanTemuan, type Galat } from '../komponen/validasi-pelaporan';
 import { TombolGerak } from '../komponen/gerak';
 import { supabase } from '../supabase';
+import { pathPotongan, unggahFotoLaporan } from '../komponen/foto-laporan';
 
 const langkah = ['Data barang', 'Lokasi penemuan', 'Pertanyaan verifikasi'];
 
@@ -69,10 +70,8 @@ export default function LaporTemuan() {
     setSaving(true); setNotice('');
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) { gagalSimpan('Masuk dahulu untuk menyimpan laporan.'); return; }
-    const ext = photo.type === 'image/png' ? 'png' : photo.type === 'image/webp' ? 'webp' : 'jpg';
-    const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
-    const upload = await supabase.storage.from('foto-temuan').upload(path, photo, { contentType: photo.type });
-    if (upload.error) { gagalSimpan('Foto belum berhasil diunggah. Coba kirim ulang laporan.'); return; }
+    const path = await unggahFotoLaporan(supabase.storage, 'foto-temuan', photo);
+    if (!path) { gagalSimpan('Foto belum berhasil diunggah. Coba kirim ulang laporan.'); return; }
     const argumen = {
       p_barang_nama: name, p_barang_kategori: category, p_deskripsi: description,
       p_barang_merek: brand, p_lokasi: location, p_tanggal_penemuan: date || null,
@@ -82,7 +81,7 @@ export default function LaporTemuan() {
       ? supabase.rpc('simpan_temuan_cocok_uc07', { ...argumen, p_id_kehilangan: idKehilangan })
       : supabase.rpc('buat_laporan_temuan_uc07', argumen)).single();
     if (error || !data) {
-      const { error: cleanupError } = await supabase.storage.from('foto-temuan').remove([path]);
+      const { error: cleanupError } = await supabase.storage.from('foto-temuan').remove([path, pathPotongan(path)]);
       if (cleanupError) console.warn('Pembersihan foto temuan gagal.', cleanupError.name);
       if (error?.code === '23505' && error.message.includes('laporan_temuan_satu_menunggu_per_pengguna')) {
         gagalSimpan('Kamu masih punya laporan temuan yang menunggu penyerahan.');

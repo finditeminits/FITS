@@ -7,9 +7,9 @@ import { TombolGerak } from '../komponen/gerak';
 import { supabase } from '../supabase';
 import { sumberFotoSerupa } from './foto';
 
-type Hasil = { id: string; barang_kategori: string; lokasi: string; tanggal: string | null; foto_barang?: string | null };
+type Hasil = { id: string; barang_kategori: string; lokasi: string; tanggal: string | null; foto_potongan?: string | null };
 
-// UC-06: foto ditampilkan terpotong (diperbesar) agar hanya sebagian barang terlihat.
+// UC-06: hanya potongan Foto Barang yang dibaca (dibuat saat laporan disimpan), jadi foto utuh tidak bisa dibuka.
 function FotoTerpotong({ asal, foto }: { asal: 'uc05' | 'uc07'; foto?: string | null }) {
   const sumber = sumberFotoSerupa(asal, foto);
   const [url, setUrl] = useState<string | null>(sumber?.jenis === 'langsung' ? sumber.url : null);
@@ -94,7 +94,7 @@ export default function BarangSerupa({ nama, kategori, lokasi, asal, onLanjut, s
         {onLanjut && <p>Kamu bisa lanjut menyimpan laporanmu.</p>}
       </div>)}
     {hasil.map(item => <article className={`similar-card ${dipilih === item.id ? 'similar-selected' : ''}`} key={item.id}>
-      <FotoTerpotong asal={asal} foto={item.foto_barang} />
+      <FotoTerpotong asal={asal} foto={item.foto_potongan} />
       <div className="similar-info"><strong>{item.barang_kategori}</strong>
         <p>{asal === 'uc07' ? 'Lokasi kehilangan' : 'Lokasi penemuan'}: {item.lokasi}</p>
         <p>{asal === 'uc07' ? 'Tanggal kehilangan' : 'Tanggal penemuan'}: {item.tanggal

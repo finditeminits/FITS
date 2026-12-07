@@ -4,6 +4,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
+import { usePesanSekali } from '../../komponen/pesan-sekali';
 import { alamatFoto, ambilDetailLaporan, ambilLaporanTerkait, isKadaluarsa, isMendekatiKadaluarsa, tanggal, waktu, warnaStatus } from '../repository';
 import type { DetailLaporan, Hasil, JenisLaporan, LaporanTerkait } from '../types';
 
@@ -11,9 +12,9 @@ function Detail() {
   const { id } = useParams<{ id: string }>();
   const parameter = useSearchParams();
   const jenis: JenisLaporan = parameter.get('jenis') === 'Temuan' ? 'Temuan' : 'Kehilangan';
-  // UC-10: hasil perpanjangan dari Halaman Perpanjang Laporan.
-  const tanggalDiperpanjang = parameter.get('diperpanjang');
-  const kadaluarsaSaatPerpanjang = parameter.get('perpanjang') === 'kadaluarsa';
+  // UC-10: hasil perpanjangan dari Halaman Perpanjang Laporan, tampil sekali.
+  const pesan = usePesanSekali(['diperpanjang', 'perpanjang'] as const);
+  const kadaluarsaSaatPerpanjang = pesan.perpanjang === 'kadaluarsa';
   const [hasil, setHasil] = useState<Hasil<DetailLaporan | null> | null>(null);
   const [foto, setFoto] = useState<string | null>(null);
   const [riwayatLengkap, setRiwayatLengkap] = useState(false);
@@ -49,7 +50,8 @@ function Detail() {
       {hasil?.status === 'belum-masuk' && <div className="flex flex-col items-center gap-2.5 py-6 text-center text-[13px] text-gray-500 [&_img]:w-24"><p>Masuk terlebih dahulu.</p><Link href={`/masuk?next=${encodeURIComponent(`/laporan/${id}?jenis=${jenis}`)}`} className="inline-grid min-h-9 place-items-center rounded-lg bg-[#ffcc29] px-3.5 text-[13px] font-bold text-gray-800 no-underline">Masuk</Link></div>}
       {hasil?.status === 'galat' && <p className="no-results !text-red-700" role="alert">{hasil.pesan}</p>}
       {hasil?.status === 'ok' && !laporan && <p className="no-results">Laporan tidak ditemukan di Laporan Saya.</p>}
-      {tanggalDiperpanjang && <p className="m-0 rounded-lg border border-green-200 bg-green-100 px-3 py-2.5 text-[13px] font-semibold text-green-800" role="status">Laporan berhasil diperpanjang sampai {tanggalDiperpanjang}</p>}
+      {/* Tanggal diambil dari data laporan, bukan dari alamat halaman. */}
+      {pesan.diperpanjang && laporan?.tanggal_kadaluarsa && <p className="m-0 rounded-lg border border-green-200 bg-green-100 px-3 py-2.5 text-[13px] font-semibold text-green-800" role="status">Laporan berhasil diperpanjang sampai {tanggal(laporan.tanggal_kadaluarsa)}</p>}
       {kadaluarsaSaatPerpanjang && <p className="m-0 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] text-red-700" role="alert">Laporan sudah melewati Tanggal Kadaluarsa. <Link href="/lapor-hilang" className="font-bold text-[#073a75]">Buat laporan kehilangan baru.</Link></p>}
       {laporan && <>
         <article className="detail-card"><div className="report-top">

@@ -255,10 +255,9 @@
   @apply overflow-hidden;
 }
 
+/* Berkasnya sudah potongan bagian tengah (app/komponen/foto-laporan.ts). */
 .similar-photo-crop img {
   @apply size-full object-cover;
-  transform: scale(1.8);
-  transform-origin: center;
 }
 
 /* UC-05 dan UC-07: penanda isian wajib yang kosong. */

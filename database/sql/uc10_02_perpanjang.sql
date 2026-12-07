@@ -40,9 +40,10 @@ update public.laporan_kehilangan k
 create index if not exists laporan_kehilangan_kadaluarsa_idx on public.laporan_kehilangan (tanggal_kadaluarsa);
 
 -- Status Kadaluarsa menjadi status yang sah untuk laporan kehilangan (uc05 hanya Aktif/Batal).
+-- Selesai dipakai UC-16 (uc16_02_pembaruan_status.sql); disebut juga di sini supaya file ini aman dijalankan ulang.
 alter table public.laporan_kehilangan drop constraint if exists laporan_kehilangan_status_laporan_check;
 alter table public.laporan_kehilangan add constraint laporan_kehilangan_status_laporan_check
-  check (status_laporan in ('Aktif', 'Batal', 'Kadaluarsa'));
+  check (status_laporan in ('Aktif', 'Batal', 'Kadaluarsa', 'Selesai'));
 
 -- Data untuk halaman Perpanjang Laporan: hanya laporan kehilangan milik akun yang masuk. Null kalau bukan miliknya.
 create or replace function public.ambil_perpanjangan_uc10(p_id uuid)

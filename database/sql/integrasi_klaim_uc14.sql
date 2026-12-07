@@ -67,6 +67,8 @@ declare
   v_id_klaim uuid;
 begin
   if (select auth.uid()) is null then raise exception 'Silakan masuk terlebih dahulu'; end if;
+  -- Petugas memverifikasi dan menyerahkan barang, jadi tidak boleh menjadi pengklaim.
+  if public.is_petugas() then raise exception 'Akun Petugas tidak dapat mengajukan klaim'; end if;
   -- Kunci baris laporan agar dua klaim bersamaan tidak saling menimpa status.
   select * into v_laporan from public.laporan_temuan where id = p_id_laporan for update;
   if not found then raise exception 'Laporan Temuan tidak ditemukan'; end if;
@@ -92,17 +94,22 @@ begin
   ) then
     raise exception 'Bukti Pendukung harus berupa gambar atau PDF';
   end if;
+  -- UC-14 Alternate 2: batas yang sama dengan MAKS_BUKTI di lib/fits/klaim.ts.
+  if jsonb_array_length(v_bukti) > 5 then raise exception 'Bukti Pendukung maksimal 5 berkas'; end if;
 
   if exists (select 1 from jsonb_array_elements(v_bukti) b where
     split_part(coalesce(b ->> 'pathStorage', ''), '/', 1) <> (select auth.uid())::text
     or not exists (select 1 from storage.objects o where o.bucket_id = 'bukti-klaim' and o.name = b ->> 'pathStorage'))
   then raise exception 'Berkas bukti tidak ditemukan'; end if;
 
-  -- Nomor Pengajuan Klaim: tanggal WIB + urutan berikutnya. Kunci transaksi mencegah nomor ganda.
+  -- Nomor Pengajuan Klaim: KL-<tanggal WIB>-<urutan pada tanggal itu>, mulai 0001 setiap hari.
+  -- Urutan tidak pernah dipotong (lpad hanya menambah nol di depan). Kunci transaksi mencegah nomor ganda.
   perform pg_advisory_xact_lock(hashtext('fits_nomor_pengajuan_klaim'));
-  select coalesce(max(split_part(nomor_pengajuan_klaim, '-', 3)::integer), 0) + 1 into v_urutan
-    from public.klaim where nomor_pengajuan_klaim ~ '^KL-[0-9]{8}-[0-9]+$';
-  v_nomor := 'KL-' || to_char(v_waktu at time zone 'Asia/Jakarta', 'YYYYMMDD') || '-' || lpad(v_urutan::text, 4, '0');
+  v_nomor := 'KL-' || to_char(v_waktu at time zone 'Asia/Jakarta', 'YYYYMMDD') || '-';
+  select coalesce(max(substr(nomor_pengajuan_klaim, length(v_nomor) + 1)::integer), 0) + 1 into v_urutan
+    from public.klaim
+    where starts_with(nomor_pengajuan_klaim, v_nomor) and substr(nomor_pengajuan_klaim, length(v_nomor) + 1) ~ '^[0-9]+$';
+  v_nomor := v_nomor || lpad(v_urutan::text, greatest(length(v_urutan::text), 4), '0');
 
   insert into public.klaim (nomor_pengajuan_klaim, id_laporan, waktu_pengajuan, status, id_pengaju)
     values (v_nomor, p_id_laporan, v_waktu, 'Diajukan', (select auth.uid()))
