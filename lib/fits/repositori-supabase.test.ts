@@ -56,11 +56,11 @@ describe('daftar publik', () => {
     }]);
   });
 
-  test('Beranda membatasi hasil terbaru berstatus Tersedia sebelum mengambil foto', async () => {
+  test('Beranda membatasi temuan terbaru dari semua status sebelum mengambil foto', async () => {
     const hasil = await buatRepo().ambilTemuanTerbaru(3);
     expect(hasil.map(item => item.id)).toEqual([ID_LAPORAN]);
     const { kueri } = riwayat[0];
-    expect(kueri.get('status_laporan')).toBe('eq.Tersedia');
+    expect(kueri.has('status_laporan')).toBe(false);
     expect(kueri.get('order')).toBe('created_at.desc,id.asc');
     expect(kueri.get('limit')).toBe('3');
     expect(kueri.get('select')).not.toMatch(/barang_merek|barang_tipe/);

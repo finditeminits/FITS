@@ -76,7 +76,6 @@ export class RepositoriSupabase implements RepositoriFits {
 
   async ambilTemuanTerbaru(jumlah: number) {
     const daftar = periksa(await this.klien.from('v_laporan_publik').select(KOLOM_LAPORAN)
-      .eq('status_laporan', 'Tersedia')
       .order('created_at', { ascending: false })
       .order('id')
       .limit(jumlah)) as BarisLaporanPublik[];

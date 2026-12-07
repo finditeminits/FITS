@@ -9,6 +9,7 @@ import { ambilRepositori } from '../../../lib/fits/repositori';
 import type { InfoPublik } from '../../../lib/fits/tipe';
 import { KepalaHalaman, LencanaStatus, NavBawah, Pemberitahuan } from '../../komponen/umum';
 import { ambilKlienSupabase } from '../../../lib/supabase/klien';
+import { Kerangka } from '../../komponen/kerangka';
 
 type Muatan = { info: InfoPublik; milikSendiri: boolean } | null | undefined; // undefined = masih memuat
 
@@ -63,7 +64,7 @@ export default function HalamanDetailBarang() {
     }
   }
 
-  if (muatan === undefined) return <main className="view-phone"><KepalaHalaman judul="Detail Barang" kembali="/barang-temuan" labelKembali="Kembali ke Barang Temuan" /><section className="view-content" aria-busy="true" /><NavBawah aktif="Temuan" /></main>;
+  if (muatan === undefined) return <main className="view-phone"><KepalaHalaman judul="Detail Barang" kembali="/barang-temuan" labelKembali="Kembali ke Barang Temuan" /><section className="view-content" aria-busy="true"><Kerangka bentuk="detail-barang" /></section><NavBawah aktif="Temuan" /></main>;
 
   if (muatan === null) return <main className="view-phone">
     <KepalaHalaman judul="Detail Barang" kembali="/barang-temuan" labelKembali="Kembali ke Barang Temuan" />

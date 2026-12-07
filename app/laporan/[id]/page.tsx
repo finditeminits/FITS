@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { NavBawah } from '../../komponen/umum';
+import { Kerangka } from '../../komponen/kerangka';
 import { usePesanSekali } from '../../komponen/pesan-sekali';
 import { alamatFoto, ambilDetailLaporan, ambilLaporanTerkait, isKadaluarsa, isMendekatiKadaluarsa, tanggal, waktu, warnaStatus } from '../repository';
 import type { DetailLaporan, Hasil, JenisLaporan, LaporanTerkait } from '../types';
@@ -48,7 +49,7 @@ function Detail() {
   return <main className="view-phone uc08">
     <header className="view-header"><Link href="/laporan" aria-label="Kembali ke Laporan Saya"><img src="/uc08/5ce6a.svg" alt="" /></Link><h1>Detail Laporan</h1></header>
     <section className="view-content report-detail">
-      {!hasil && <p className="no-results">Memuat detail laporan...</p>}
+      {!hasil && <Kerangka bentuk="detail-laporan" />}
       {hasil?.status === 'belum-masuk' && <div className="flex flex-col items-center gap-2.5 py-6 text-center text-[13px] text-gray-500 [&_img]:w-24"><p>Masuk terlebih dahulu.</p><Link href={`/masuk?next=${encodeURIComponent(`/laporan/${id}?jenis=${jenis}`)}`} className="inline-grid min-h-9 place-items-center rounded-lg bg-[#ffcc29] px-3.5 text-[13px] font-bold text-gray-800 no-underline">Masuk</Link></div>}
       {hasil?.status === 'galat' && <p className="no-results !text-red-700" role="alert">{hasil.pesan}</p>}
       {hasil?.status === 'ok' && !laporan && <p className="no-results">Laporan tidak ditemukan di Laporan Saya.</p>}

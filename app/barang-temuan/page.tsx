@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react';
 import { cariDaftarPublik, daftarKriteriaAktif, formatTanggal, hapusKriteria, kriteriaKosong, rentangTanggalCepat, tanggalHariIni } from '../../lib/fits/laporan-temuan';
 import { ambilRepositori } from '../../lib/fits/repositori';
 import { STATUS_LAPORAN, type InfoPublik, type KriteriaFilter, type StatusLaporan } from '../../lib/fits/tipe';
-import { LencanaStatus } from '../komponen/umum';
+import { IkonNav, LencanaStatus } from '../komponen/umum';
+import { Kerangka } from '../komponen/kerangka';
 
 // Pilihan tanggal cepat pada Panel Filter: label dan jumlah hari mundur dari hari ini
 const TANGGAL_CEPAT = [['Hari Ini', 0], ['7 Hari', 7], ['30 Hari', 30]] as const;
@@ -138,7 +139,7 @@ export default function BarangTemuan() {
         </div>
 
         <div className="temuan-count">
-          <span>{memuat ? 'MEMUAT BARANG...' : `MENAMPILKAN ${visible.length} HASIL`}</span>
+          <span>{memuat ? '…' :`MENAMPILKAN ${visible.length} HASIL`}</span>
           <button type="button" onClick={() => setNewest(!newest)}>
             {newest ? 'Terbaru' : 'Terlama'}{' '}
             <img src="/uc12/2636d.svg" alt="" className={newest ? '' : 'terbalik'} />
@@ -147,7 +148,7 @@ export default function BarangTemuan() {
 
         {/* Daftar Barang atau Keadaan Kosong (UC-12 Alternate 3) */}
         {memuat ? (
-          <div className="temuan-list" aria-busy="true" />
+          <div className="temuan-list" aria-busy="true"><Kerangka bentuk="temuan" /></div>
         ) : galatMuat ? (
           <div className="hasil-kosong" role="alert">
             <div className="hasil-kosong-pesan">
@@ -214,7 +215,7 @@ export default function BarangTemuan() {
             className={label === 'Temuan' ? 'active' : ''}
             aria-current={label === 'Temuan' ? 'page' : undefined}
           >
-            <img src={'/uc12/' + icon} alt="" />
+            <IkonNav src={'/uc12/' + icon} />
             <span>{label}</span>
           </Link>
         ))}

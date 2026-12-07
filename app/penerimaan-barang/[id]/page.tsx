@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { KepalaHalaman } from '../../komponen/umum';
+import { Kerangka } from '../../komponen/kerangka';
 import { cekPetugas } from '../../verifikasi-klaim/repository';
 import type { AksesPetugas } from '../../verifikasi-klaim/types';
 import { ambilPenerimaan, gantiPos, lewatBatas, tolakPenerimaan as tolakPenerimaanRepo, waktuWIB } from '../repository';
@@ -63,12 +64,12 @@ export default function PenerimaanBarang() {
   return <main className="view-phone uc11">
     <KepalaHalaman judul="Penerimaan Barang" labelKembali="Kembali ke Halaman Petugas" kembali="/petugas" />
     <section className="view-content">
-      {akses === null && <p className="uc11-info">Memeriksa akses...</p>}
+      {akses === null && <Kerangka bentuk="penerimaan" />}
       {akses === 'tanpa-konfigurasi' && <p className="uc11-info">Konfigurasi Supabase belum tersedia.</p>}
       {akses === 'belum-masuk' && <p className="uc11-info">Masuk dengan akun Petugas terlebih dahulu. <Link href={`/masuk?next=/penerimaan-barang/${id}`}>Masuk</Link></p>}
       {akses === 'gagal' && <p className="uc11-galat" role="alert">Akses Petugas belum bisa diperiksa. Muat ulang halaman.</p>}
       {akses === 'bukan-petugas' && <p className="uc11-galat" role="alert">Halaman ini khusus untuk Petugas.</p>}
-      {akses === 'petugas' && laporan === undefined && <p className="uc11-info">Memuat laporan...</p>}
+      {akses === 'petugas' && laporan === undefined && <Kerangka bentuk="penerimaan" />}
       {galatMuat && <p className="uc11-galat" role="alert">{galatMuat}</p>}
       {akses === 'petugas' && laporan === null && !galatMuat && <p className="uc11-info">Laporan Temuan tidak ditemukan.</p>}
       {akses === 'petugas' && laporan && <>

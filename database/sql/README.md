@@ -117,6 +117,9 @@ Jalankan ulang `uc11_02_penerimaan_barang.sql` untuk mewajibkan Pos Drop-off saa
 Jika UC-11 baru dipasang, jalankan `uc11_01_status_tervalidasi.sql` lebih dulu pada transaksi terpisah
 dan ikuti langkah integrasi di atas. Perbaikan panel filter UC-12 ikut deploy aplikasi.
 
+Jalankan ulang `uc11_02_penerimaan_barang.sql` agar catatan isi Barang menjadi opsional. Sebelum SQL ini
+berjalan, database lama masih menolak penerimaan tanpa catatan.
+
 ## UC-15 dan UC-16
 
 Setelah profil UC-01, riwayat UC-08, notifikasi UC-09, dan integrasi klaim

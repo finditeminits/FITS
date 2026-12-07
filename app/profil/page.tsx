@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { KepalaHalaman, NavBawah, NavPetugas } from '../komponen/umum';
 import PopupKeluar from '../komponen/popup-keluar';
+import { Kerangka } from '../komponen/kerangka';
 import { supabase } from '../supabase';
 import { ambilProfil, namaPeran } from './repository';
 import type { HasilProfil } from './types';
@@ -37,7 +38,7 @@ export default function HalamanProfil() {
   return <main className="view-phone uc04">
     <KepalaHalaman judul="Profil" kembali={petugas ? '/petugas' : '/'} labelKembali={petugas ? 'Kembali ke Halaman Petugas' : 'Kembali ke Beranda'} />
     <section className="view-content">
-      {!hasil && <p className="m-0 text-xs text-gray-500" role="status">Memuat profil...</p>}
+      {!hasil && <Kerangka bentuk="profil" />}
       {hasil?.status === 'belum-masuk' && <div className="flex flex-col items-stretch gap-2.5 py-6 text-center text-[13px] text-gray-600">
         <p className="m-0">Masuk terlebih dahulu untuk melihat profil.</p>
         <Link href="/masuk?next=/profil" className="grid h-11 place-items-center rounded-lg bg-[#ffcc29] font-bold text-gray-800 no-underline">Masuk</Link>

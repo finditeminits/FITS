@@ -5,6 +5,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { KepalaHalaman } from '../../komponen/umum';
+import { Kerangka } from '../../komponen/kerangka';
 import { ambilProfil, periksaNama, simpanNama } from '../repository';
 import type { HasilProfil } from '../types';
 
@@ -48,7 +49,7 @@ export default function AkunKeamanan() {
   return <main className="view-phone uc04">
     <KepalaHalaman judul="Akun & Keamanan" kembali="/profil" labelKembali="Kembali ke Profil" />
     <section className="view-content">
-      {!hasil && <p className="m-0 text-xs text-gray-500" role="status">Memuat data akun...</p>}
+      {!hasil && <Kerangka bentuk="akun" />}
       {hasil?.status === 'belum-masuk' && <div className="flex flex-col items-stretch gap-2.5 py-6 text-center text-[13px] text-gray-600">
         <p className="m-0">Masuk terlebih dahulu untuk mengubah data akun.</p>
         <Link href="/masuk?next=/profil/akun" className="grid h-11 place-items-center rounded-lg bg-[#ffcc29] font-bold text-gray-800 no-underline">Masuk</Link>

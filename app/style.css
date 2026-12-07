@@ -156,10 +156,6 @@ nav div {
   @apply flex-col gap-[5px] text-[11px] text-fits-muted;
 }
 
-nav img {
-  @apply w-[19px] h-[19px];
-}
-
 nav .current {
   @apply [border-top:2px_solid_#073a75] text-fits-navy font-semibold;
 }
@@ -310,4 +306,22 @@ nav .current {
 
 .success-action-secondary {
   @apply [background:#fff] [border:1px_solid_#073a75] text-fits-navy;
+}
+
+/* Balok kerangka muat (komponen/kerangka.tsx) dengan kilau berjalan.
+   Di dalam layer supaya ukuran dan sudut dari utility tiap balok tetap menang. */
+@layer components {
+  .rangka {
+    @apply block shrink-0 rounded-md;
+    background: linear-gradient(90deg, #e4e8ee 25%, #f3f5f8 50%, #e4e8ee 75%) 0 0 / 200% 100%;
+    animation: kilau 1.4s linear infinite;
+  }
+}
+
+@keyframes kilau {
+  to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rangka { animation: none; }
 }

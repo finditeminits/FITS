@@ -9,6 +9,7 @@ import PencarianKlaim from './pencarian-klaim';
 import { alamatVerifikasi, ambilVerifikasi, cekPetugas, daftarKlaimSebarang, periksaNamaKtm, PILIHAN_BUKTI_PENGUAT, putuskanKlaim, teksKonfirmasi } from './repository';
 import type { AksesPetugas, DataVerifikasi } from './types';
 import { KepalaHalaman, NavPetugas } from '../komponen/umum';
+import { Kerangka } from '../komponen/kerangka';
 import './verifikasi-klaim.css';
 
 function waktu(nilai: string) {
@@ -81,14 +82,14 @@ function VerifikasiKlaim() {
     {idKlaim ? <KepalaHalaman judul="Verifikasi Klaim" labelKembali="Kembali ke daftar klaim" onKembali={() => { if (!proses) router.push('/verifikasi-klaim'); }} />
       : <KepalaHalaman judul="Verifikasi Klaim" labelKembali="Kembali ke Halaman Petugas" kembali="/petugas" />}
     <section className="view-content">
-      {akses === null && <p className="uc15-info">Memeriksa akses...</p>}
+      {akses === null && <Kerangka bentuk={idKlaim ? 'detail-klaim' : 'daftar-kerja'} />}
       {akses === 'tanpa-konfigurasi' && <p className="uc15-info">Konfigurasi Supabase belum tersedia.</p>}
       {akses === 'belum-masuk' && <p className="uc15-info">Masuk dengan akun Petugas terlebih dahulu. <Link href="/masuk?next=/verifikasi-klaim">Masuk</Link></p>}
       {akses === 'gagal' && <p className="uc15-galat" role="alert">Akses Petugas belum bisa diperiksa. Muat ulang halaman untuk mencoba lagi.</p>}
       {akses === 'bukan-petugas' && <p className="uc15-galat" role="alert">Halaman ini khusus untuk Petugas.</p>}
 
       {akses === 'petugas' && !idKlaim && <PencarianKlaim />}
-      {akses === 'petugas' && idKlaim && !data && !galatMuat && <p className="uc15-info" role="status">Memuat detail klaim...</p>}
+      {akses === 'petugas' && idKlaim && !data && !galatMuat && <Kerangka bentuk="detail-klaim" />}
       {galatMuat && <p className="uc15-galat" role="alert">{galatMuat}</p>}
 
       {akses === 'petugas' && data && <>

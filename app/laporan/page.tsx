@@ -3,6 +3,8 @@
 // UC-08 Memantau Status Laporan: Halaman Laporan Saya (view page).
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { IkonNav } from '../komponen/umum';
+import { Kerangka } from '../komponen/kerangka';
 import { alamatFoto, ambilLaporanSaya, keadaanDaftarLaporan, tanggal, warnaStatus } from './repository';
 import type { Hasil, JenisLaporan, LaporanSaya } from './types';
 
@@ -55,7 +57,7 @@ export default function LaporanSayaPage() {
         <div className="filter-group"><span>Status</span><div className="pills">
           {['Semua', ...daftarStatus].map((x) => <button key={x} className={status === x ? 'chosen' : ''} onClick={() => setStatus(x)}>{x}</button>)}
         </div></div>
-        {!hasil && <p className="no-results">Memuat laporan...</p>}
+        {!hasil && <Kerangka bentuk="laporan" />}
         {hasil?.status === 'galat' && <p className="no-results !text-red-700" role="alert">{hasil.pesan}</p>}
         {hasil?.status === 'ok' && <>
           <div className="results-count"><span>{daftar.length} LAPORAN</span><b>Terbaru</b></div>
@@ -81,7 +83,7 @@ export default function LaporanSayaPage() {
       </>}
     </section>
     <nav className="view-nav" aria-label="Navigasi">{NAV.map(([ikon, label, href]) =>
-      <Link key={label} href={href} className={'flex flex-1 flex-col items-center justify-center gap-[5px] text-[11px] no-underline ' + (label === 'Laporan' ? 'border-t-2 border-[#073a75] font-semibold text-[#073a75]' : 'text-gray-500')}><img src={'/uc08/' + ikon} alt="" /><span>{label}</span></Link>)}
+      <Link key={label} href={href} className={label === 'Laporan' ? 'active' : ''} aria-current={label === 'Laporan' ? 'page' : undefined}><IkonNav src={'/uc08/' + ikon} /><span>{label}</span></Link>)}
     </nav>
   </main>;
 }

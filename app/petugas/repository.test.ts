@@ -48,8 +48,8 @@ describe('Navigasi Halaman Petugas (UC-02 alternate 6)', () => {
 });
 
 describe('Jumlah di Halaman Petugas', () => {
-  it('menampilkan Memuat... selama data belum ada, bukan 0', () => {
-    expect(ringkasJumlah(null, 'laporan')).toBe('Memuat...');
+  it('menampilkan elipsis selama data belum ada, bukan 0', () => {
+    expect(ringkasJumlah(null, 'laporan')).toBe('…');
     expect(ringkasJumlah([], 'laporan')).toBe('0 laporan');
     expect(ringkasJumlah([1, 2], 'pekerjaan')).toBe('2 pekerjaan');
   });
