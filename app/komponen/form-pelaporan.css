@@ -238,17 +238,7 @@
 
 @media (min-width: 600px) {
   .report-flow {
-    @apply my-4 rounded-2xl shadow-lg ring-1 ring-fits-navy/10;
-    min-height: calc(100dvh - 32px);
-  }
-
-  .report-flow .report-header {
-    @apply rounded-t-2xl;
-  }
-
-  .report-flow > nav,
-  .report-flow:not(:has(> nav)) .actions {
-    @apply rounded-b-2xl;
+    min-height: calc(100dvh - 40px);
   }
 }
 
