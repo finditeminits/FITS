@@ -1,93 +1,74 @@
 'use client';
 
 // UC-15 Memverifikasi Klaim Barang: Halaman Verifikasi Klaim (view page + form keputusan).
-import { useEffect, useState, type FormEvent } from 'react';
+// Tanpa ?id= halaman ini menampilkan pencarian dan daftar klaim yang sama dengan Halaman Petugas.
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ambilKlaimDiajukan, ambilVerifikasi, cariKlaim, cekPetugas, daftarKlaimSebarang, PILIHAN_BUKTI_PENGUAT, putuskanKlaim } from './repository';
-import type { AksesPetugas, DataVerifikasi, KlaimDiajukan } from './types';
+import { useRouter, useSearchParams } from 'next/navigation';
+import PencarianKlaim from './pencarian-klaim';
+import { alamatVerifikasi, ambilVerifikasi, cekPetugas, daftarKlaimSebarang, periksaNamaKtm, PILIHAN_BUKTI_PENGUAT, putuskanKlaim, teksKonfirmasi } from './repository';
+import type { AksesPetugas, DataVerifikasi } from './types';
 import { KepalaHalaman, NavPetugas } from '../komponen/umum';
-import { Bertahap, ItemBertahap } from '../komponen/gerak';
-import '../home.css';
 import './verifikasi-klaim.css';
 
 function waktu(nilai: string) {
   return new Date(nilai).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' WIB';
 }
 
-export default function VerifikasiKlaim() {
+function VerifikasiKlaim() {
+  const router = useRouter();
+  const idKlaim = useSearchParams().get('id');
   const [akses, setAkses] = useState<AksesPetugas | null>(null);
-  const [daftar, setDaftar] = useState<KlaimDiajukan[]>([]);
-  const [nomor, setNomor] = useState('');
-  const [galatCari, setGalatCari] = useState('');
-  const [data, setData] = useState<DataVerifikasi | null>(null);
+  const [detail, setDetail] = useState<DataVerifikasi | null>(null);
+  const [galatMuat, setGalatMuat] = useState('');
+  const [konfirmasi, setKonfirmasi] = useState<'Cocok' | 'Tidak Cocok' | null>(null);
   const [namaKtm, setNamaKtm] = useState('');
   const [bukti, setBukti] = useState<string[]>([]);
   const [galat, setGalat] = useState('');
+  const [galatKtm, setGalatKtm] = useState('');
   const [ditunda, setDitunda] = useState(false);
   const [proses, setProses] = useState(false);
-  const [memuatDaftar, setMemuatDaftar] = useState(true);
-  const [galatDaftar, setGalatDaftar] = useState('');
-
-  async function muatDaftar() {
-    setMemuatDaftar(true);
-    setGalatDaftar('');
-    try {
-      setDaftar(await ambilKlaimDiajukan());
-    } catch {
-      setGalatDaftar('Daftar klaim belum bisa dimuat. Coba lagi.');
-    } finally {
-      setMemuatDaftar(false);
-    }
-  }
 
   useEffect(() => {
-    cekPetugas().then((a) => { setAkses(a); if (a === 'petugas') void muatDaftar(); })
-      .catch(() => setAkses('gagal'));
+    cekPetugas().then(setAkses).catch(() => setAkses('gagal'));
   }, []);
 
-  async function buka(id: string) {
-    setGalat(''); setDitunda(false); setNamaKtm(''); setBukti([]);
-    const klaim = await ambilVerifikasi(id);
-    if (!klaim) throw new Error('Klaim tidak tersedia.');
-    setData(klaim);
-  }
+  const data = detail?.id === idKlaim ? detail : null;
 
-  async function bukaDariDaftar(id: string) {
-    setGalatCari('');
-    setProses(true);
-    try {
-      await buka(id);
-    } catch {
-      setGalatCari('Detail klaim belum bisa dimuat. Coba lagi.');
-    } finally {
-      setProses(false);
-    }
-  }
+  // Detail klaim mengikuti ?id= di alamat (dibuka dari Halaman Petugas atau daftar klaim).
+  useEffect(() => {
+    if (akses !== 'petugas') return;
+    let aktif = true;
+    setDetail(null); setGalatMuat(''); setGalat(''); setGalatKtm('');
+    setDitunda(false); setNamaKtm(''); setBukti([]); setKonfirmasi(null);
+    if (!idKlaim) return;
+    void ambilVerifikasi(idKlaim).then(klaim => {
+      if (!aktif) return;
+      if (!klaim) { setGalatMuat('Klaim tidak ditemukan.'); return; }
+      setDetail(klaim);
+    }).catch(() => {
+      if (aktif) setGalatMuat('Detail klaim belum bisa dimuat. Coba lagi.');
+    });
+    return () => { aktif = false; };
+  }, [akses, idKlaim]);
 
-  async function cari(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (proses) return;
-    if (!nomor.trim()) { setGalatCari('Isi Nomor Pengajuan Klaim terlebih dahulu.'); return; }
-    setGalatCari('');
-    setProses(true);
-    try {
-      const id = await cariKlaim(nomor);
-      if (!id) { setGalatCari('Nomor Pengajuan Klaim tidak ditemukan.'); return; }
-      await buka(id);
-    } catch {
-      setGalatCari('Klaim belum bisa dimuat. Coba lagi.');
-    } finally {
-      setProses(false);
-    }
+  function siapkanKeputusan(hasil: 'Cocok' | 'Tidak Cocok') {
+    if (!data) return;
+    setGalat(''); setDitunda(false);
+    const pesan = periksaNamaKtm(namaKtm, data.pengaju_nama);
+    setGalatKtm(pesan ?? '');
+    if (!pesan) setKonfirmasi(hasil);
   }
 
   async function putuskan(hasil: 'Cocok' | 'Tidak Cocok') {
     if (!data || proses) return;
-    setProses(true); setGalat(''); setDitunda(false);
+    setProses(true); setGalat(''); setDitunda(false); setKonfirmasi(null);
     try {
       const pesan = await putuskanKlaim(data.id, hasil, namaKtm, bukti);
       if (pesan) { setGalat(pesan); return; }
-      await buka(data.id);
+      const terbaru = await ambilVerifikasi(data.id);
+      if (!terbaru) throw new Error('Klaim tidak tersedia.');
+      setDetail(terbaru);
     } catch {
       setGalat('Keputusan belum bisa ditampilkan. Buka ulang klaim untuk memeriksa hasilnya.');
     } finally {
@@ -95,10 +76,9 @@ export default function VerifikasiKlaim() {
     }
   }
 
-  const kembali = () => { setData(null); void muatDaftar(); };
 
   return <main className="view-phone uc15">
-    {data ? <KepalaHalaman judul="Verifikasi Klaim" labelKembali="Kembali ke daftar klaim" onKembali={() => { if (!proses) kembali(); }} />
+    {idKlaim ? <KepalaHalaman judul="Verifikasi Klaim" labelKembali="Kembali ke daftar klaim" onKembali={() => { if (!proses) router.push('/verifikasi-klaim'); }} />
       : <KepalaHalaman judul="Verifikasi Klaim" labelKembali="Kembali ke Halaman Petugas" kembali="/petugas" />}
     <section className="view-content">
       {akses === null && <p className="uc15-info">Memeriksa akses...</p>}
@@ -107,23 +87,9 @@ export default function VerifikasiKlaim() {
       {akses === 'gagal' && <p className="uc15-galat" role="alert">Akses Petugas belum bisa diperiksa. Muat ulang halaman untuk mencoba lagi.</p>}
       {akses === 'bukan-petugas' && <p className="uc15-galat" role="alert">Halaman ini khusus untuk Petugas.</p>}
 
-      {akses === 'petugas' && !data && <>
-        <form className="uc15-cari" onSubmit={cari}>
-          <label>Nomor Pengajuan Klaim<input value={nomor} onChange={(e) => setNomor(e.target.value)} placeholder="KL-YYYYMMDD-XXXX" /></label>
-          <button type="submit" disabled={proses}>Cari Klaim</button>
-          {galatCari && <p className="uc15-galat" role="alert">{galatCari}</p>}
-        </form>
-        <div className="home-section-heading"><h2>Klaim Diajukan</h2><span className="text-[11px] text-gray-500">{daftar.length} klaim</span></div>
-        {daftar.length > 0 && <Bertahap className="home-recent-list">
-          {daftar.map((k) => <ItemBertahap key={k.id}><article className="work-card">
-            <div className="flex"><span className="find-copy"><strong>{k.barang_nama}</strong><span>{k.nomor_pengajuan} • {k.pengaju_nama}</span><small>Diajukan {waktu(k.created_at)}</small></span></div>
-            <button className="work-button cursor-pointer text-[13px]" disabled={proses} onClick={() => bukaDariDaftar(k.id)}>Detail Klaim</button>
-          </article></ItemBertahap>)}
-        </Bertahap>}
-        {memuatDaftar && <p className="uc15-info" role="status">Memuat daftar klaim...</p>}
-        {galatDaftar && <div className="uc15-galat" role="alert">{galatDaftar} <button type="button" onClick={muatDaftar}>Muat ulang</button></div>}
-        {!memuatDaftar && !galatDaftar && !daftar.length && <p className="home-recent-empty">Tidak ada klaim yang menunggu verifikasi.</p>}
-      </>}
+      {akses === 'petugas' && !idKlaim && <PencarianKlaim />}
+      {akses === 'petugas' && idKlaim && !data && !galatMuat && <p className="uc15-info" role="status">Memuat detail klaim...</p>}
+      {galatMuat && <p className="uc15-galat" role="alert">{galatMuat}</p>}
 
       {akses === 'petugas' && data && <>
         <article className="work-card">
@@ -137,6 +103,7 @@ export default function VerifikasiKlaim() {
 
         <article className="work-card">
           <h2 className="uc15-judul">Pertanyaan Verifikasi</h2>
+          {data.status === 'Diajukan' && <p className="uc15-info">Bandingkan jawaban sambil memeriksa barang fisik. Istilah berbeda bisa dianggap cocok jika maknanya sama.</p>}
           {data.jawaban.map((j) => <div className="uc15-jawaban" key={j.urutan}>
             <b>{j.urutan}. {j.pertanyaan}</b>
             <span className="temuan">Temuan: {j.jawaban_rahasia}</span>
@@ -167,7 +134,7 @@ export default function VerifikasiKlaim() {
           {daftarKlaimSebarang(data)!.map((k) => <div className="uc15-sebarang" key={k.id}>
             <div><b>{k.nomor_pengajuan}</b><span className="uc15-kecil">{k.pengaju_nama} • {waktu(k.waktu_pengajuan)}</span></div>
             {k.id === data.id ? <span className="uc15-sedang">Sedang diperiksa</span>
-              : <button type="button" className="uc15-periksa" disabled={proses} onClick={() => bukaDariDaftar(k.id)}>Periksa</button>}
+              : <button type="button" className="uc15-periksa" disabled={proses} onClick={() => router.push(alamatVerifikasi(k.id))}>Periksa</button>}
           </div>)}
         </article>}
 
@@ -177,23 +144,39 @@ export default function VerifikasiKlaim() {
           <span>Diperiksa {data.hasil_verifikasi.petugas} • {waktu(data.hasil_verifikasi.waktu)}</span>
           {data.hasil_verifikasi.bukti_penguat.length > 0 && <span>Bukti fisik penguat: {data.hasil_verifikasi.bukti_penguat.join(' ')}</span>}
           {data.hasil_verifikasi.hasil === 'Cocok' && data.pos_drop_off && <span>Barang diambil di {data.pos_drop_off}.</span>}
-          <Link href="/petugas" className="uc15-tombol">Ke Halaman Petugas</Link>
+          {data.hasil_verifikasi.hasil === 'Cocok' && data.status_laporan === 'Diklaim'
+            ? <Link href="/petugas?tab=serah-terima" className="uc15-tombol">Lanjut ke Serah Terima</Link>
+            : <Link href="/petugas" className="uc15-tombol">Ke Halaman Petugas</Link>}
         </article> : data.status === 'Diajukan' && ['Menunggu Verifikasi', 'Tersedia'].includes(data.status_laporan) ? <form className="uc15-form" onSubmit={(e) => e.preventDefault()}>
           <h2 className="uc15-judul">Pemeriksaan Identitas</h2>
-          <label>Nama pada KTM<input value={namaKtm} onChange={(e) => setNamaKtm(e.target.value)} placeholder="Tulis nama yang tertera pada KTM" /></label>
+          <label>Nama pada KTM<input value={namaKtm} onChange={(e) => {
+            setNamaKtm(e.target.value); setGalatKtm(''); setKonfirmasi(null); setDitunda(false);
+          }} aria-invalid={!!galatKtm} aria-describedby={galatKtm ? 'galat-nama-ktm' : undefined} disabled={proses}
+            autoComplete="off" placeholder="Tulis nama yang tertera pada KTM" /></label>
+          {galatKtm && <p id="galat-nama-ktm" className="uc15-galat" role="alert">{galatKtm}</p>}
           <fieldset><legend>Bukti Fisik Penguat Klaim</legend>
             {PILIHAN_BUKTI_PENGUAT.map((b) => <label key={b} className="uc15-centang">
-              <input type="checkbox" checked={bukti.includes(b)} onChange={(e) => setBukti(e.target.checked ? [...bukti, b] : bukti.filter((x) => x !== b))} />{b}
+              <input type="checkbox" checked={bukti.includes(b)} disabled={proses} onChange={(e) => setBukti(e.target.checked ? [...bukti, b] : bukti.filter((x) => x !== b))} />{b}
             </label>)}
           </fieldset>
           {galat && <p className="uc15-galat" role="alert">{galat}</p>}
           {ditunda && <p className="uc15-peringatan" role="status"><b>Verifikasi Ditunda.</b> Minta pengklaim kembali membawa identitas yang sesuai.</p>}
-          <button type="button" className="uc15-tombol" disabled={proses} onClick={() => putuskan('Cocok')}>Nyatakan Cocok</button>
-          <button type="button" className="uc15-tombol-garis" disabled={proses} onClick={() => putuskan('Tidak Cocok')}>Nyatakan Tidak Cocok</button>
-          <button type="button" className="uc15-tombol-teks" disabled={proses} onClick={() => { setGalat(''); setDitunda(true); }}>Tunda Verifikasi</button>
+          {konfirmasi ? <div className="uc15-peringatan flex flex-col gap-2" role="alertdialog" aria-label="Konfirmasi keputusan">
+            <span>{teksKonfirmasi(konfirmasi, data.nomor_pengajuan, (daftarKlaimSebarang(data)?.length ?? data.klaim_lain.length + 1) - 1)}</span>
+            <button type="button" className={konfirmasi === 'Cocok' ? 'uc15-tombol' : 'uc15-tombol-garis'} disabled={proses} onClick={() => putuskan(konfirmasi)}>{proses ? 'Menyimpan...' : `Ya, Nyatakan ${konfirmasi}`}</button>
+            <button type="button" className="uc15-tombol-teks" disabled={proses} onClick={() => setKonfirmasi(null)}>Batal</button>
+          </div> : <>
+            <button type="button" className="uc15-tombol" disabled={proses} onClick={() => siapkanKeputusan('Cocok')}>Nyatakan Cocok</button>
+            <button type="button" className="uc15-tombol-garis" disabled={proses} onClick={() => siapkanKeputusan('Tidak Cocok')}>Nyatakan Tidak Cocok</button>
+            <button type="button" className="uc15-tombol-teks" disabled={proses} onClick={() => { setGalat(''); setGalatKtm(''); setDitunda(true); }}>Tunda Verifikasi</button>
+          </>}
         </form> : <p className="uc15-info">Klaim ini sudah tidak menunggu verifikasi.</p>}
       </>}
     </section>
-    <NavPetugas aktif="Barang" />
+    <NavPetugas aktif="Verifikasi Klaim" onNavigate={(event) => { if (proses) event.preventDefault(); }} />
   </main>;
+}
+
+export default function VerifikasiKlaimPage() {
+  return <Suspense fallback={null}><VerifikasiKlaim /></Suspense>;
 }

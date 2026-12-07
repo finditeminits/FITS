@@ -17,7 +17,7 @@ function LupaKataSandi() {
   const [email, setEmail] = useState('');
   const [galat, setGalat] = useState('');
   const [terkirim, setTerkirim] = useState('');
-  const [pesanUlang, setPesanUlang] = useState('');
+  const [dikirimUlang, setDikirimUlang] = useState(false);
   const [proses, setProses] = useState(false);
 
   async function kirim(event: FormEvent<HTMLFormElement>) {
@@ -36,10 +36,13 @@ function LupaKataSandi() {
 
   // Alternate 3: Kirim Ulang menerbitkan tautan baru; tautan sebelumnya tidak berlaku.
   async function kirimUlang() {
+    if (proses) return;
+    setGalat('');
     setProses(true);
     const galatKirim = await kirimTautanPemulihan(terkirim);
     setProses(false);
-    setPesanUlang(galatKirim ?? `Tautan pemulihan baru telah dikirim ke ${terkirim}. Gunakan tautan terbaru.`);
+    if (galatKirim) { setGalat(galatKirim); return; }
+    setDikirimUlang(true);
   }
 
   return <main className="view-phone uc03">
@@ -60,17 +63,20 @@ function LupaKataSandi() {
       {terkirim ? <div className={KARTU_FORM}>
         <label>Email ITS<input type="email" value={terkirim} readOnly /></label>
         <div className="rounded-lg bg-[#edf3fa] p-3 text-xs leading-[18px] text-[#073a75]" role="status">
-          <strong>Periksa Email Kamu</strong>
-          <p className="mt-1.5 mb-0">Jika email tersebut terdaftar di FITS, tautan pemulihan akan dikirimkan. Silakan periksa kotak masuk atau folder spam.</p>
+          <strong>{dikirimUlang ? 'Permintaan Kirim Ulang' : 'Periksa Email Kamu'}</strong>
+          <p className="mt-1.5 mb-0">{dikirimUlang
+            ? 'Jika email terdaftar, periksa kotak masuk atau spam sesaat lagi. Gunakan tautan terbaru yang kamu terima.'
+            : 'Jika email terdaftar di FITS, tautan pemulihan akan dikirimkan. Periksa kotak masuk atau folder spam.'}</p>
         </div>
-        {pesanUlang && <p className="m-0 text-xs text-gray-600" role="status">{pesanUlang}</p>}
+        {galat && <p className="m-0 text-xs text-red-700" role="alert">{galat}</p>}
         <button type="button" className={TOMBOL_KEDUA} onClick={kirimUlang} disabled={proses}>{proses ? 'Mengirim...' : 'Kirim Ulang'}</button>
         <Link className={TAUTAN_LOGIN} href="/masuk">Kembali ke Login</Link>
       </div> : <form method="post" noValidate onSubmit={kirim} className={KARTU_FORM}>
         <label className={galat ? '[&_input]:!border-red-600 [&_input]:!bg-red-50' : ''}>
           <span>Email ITS <span className="text-red-600">*</span></span>
-          <input type="email" name="email" autoComplete="email" placeholder="nama@student.its.ac.id" value={email} onChange={(e) => setEmail(e.target.value)} />
-          {galat && <small role="alert">{galat}</small>}
+          <input type="email" name="email" autoComplete="email" placeholder="5026xxxxxx@student.its.ac.id" value={email} onChange={(e) => { setEmail(e.target.value); setGalat(''); }}
+            aria-invalid={!!galat} aria-describedby={galat ? 'galat-email-pemulihan' : undefined} />
+          {galat && <small id="galat-email-pemulihan" role="alert">{galat}</small>}
         </label>
         <button type="submit" className={TOMBOL_UTAMA} disabled={proses}>{proses ? 'Mengirim...' : 'KIRIM TAUTAN'}</button>
         <Link className={TAUTAN_LOGIN} href="/masuk">Kembali ke Login</Link>

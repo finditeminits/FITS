@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 import { periksaPengajuanKlaim } from '../../../lib/fits/klaim';
 import { formatTanggal, isDapatDiklaim } from '../../../lib/fits/laporan-temuan';
 import { ambilRepositori } from '../../../lib/fits/repositori';
@@ -22,7 +22,19 @@ export default function HalamanDetailBarang() {
   const [galat, setGalat] = useState('');
 
   useEffect(() => {
-    ambilRepositori().ambilLaporanPublik(id).then(setMuatan).catch(() => setMuatan(null));
+    let aktif = true;
+    setMuatan(undefined);
+    setDitolakMilikSendiri(false);
+    setGalat('');
+    void ambilRepositori().ambilLaporanPublik(id)
+      .then(data => { if (aktif) setMuatan(data); })
+      .catch(() => {
+        if (aktif) {
+          setMuatan(null);
+          setGalat('Detail barang belum bisa dimuat. Coba muat ulang halaman.');
+        }
+      });
+    return () => { aktif = false; };
   }, [id]);
 
   // UC-13: pemeriksaan pembuat laporan dan klaim Diajukan sebelum UC-14 dijalankan.
@@ -33,22 +45,32 @@ export default function HalamanDetailBarang() {
     try {
       const { data: { user } } = await ambilKlienSupabase().auth.getUser();
       if (!user) { router.push(`/masuk?next=${encodeURIComponent(`/barang-temuan/${id}`)}`); return; }
-      const klaimLama = await ambilRepositori().cariKlaimDiajukan(id);
-      const periksa = periksaPengajuanKlaim({ statusLaporan: muatan.info.statusLaporan, milikSendiri: muatan.milikSendiri, klaimLama });
+      const repo = ambilRepositori();
+      const terkini = await repo.ambilLaporanPublik(id);
+      setMuatan(terkini);
+      if (!terkini) return;
+      const { info, milikSendiri } = terkini;
+      const klaimLama = !milikSendiri && isDapatDiklaim(info.statusLaporan) ? await repo.cariKlaimDiajukan(id) : null;
+      const periksa = periksaPengajuanKlaim({ statusLaporan: info.statusLaporan, milikSendiri, klaimLama });
       if (periksa.hasil === 'milik-sendiri') setDitolakMilikSendiri(true);
       else if (periksa.hasil === 'sudah-diajukan') { router.push(`/status-klaim/${encodeURIComponent(periksa.klaim.nomorPengajuanKlaim)}?sudah=1`); return; }
       else if (periksa.hasil === 'lanjut') { router.push(`/verifikasi-kepemilikan/${id}`); return; }
+      else if (info.statusLaporan !== 'Menunggu Penyerahan') setGalat('Status laporan berubah. Barang ini sudah tidak dapat diklaim.');
     } catch {
       setGalat('Pengajuan klaim belum bisa diperiksa. Coba lagi beberapa saat.');
+    } finally {
+      setMemeriksa(false);
     }
-    setMemeriksa(false);
   }
 
   if (muatan === undefined) return <main className="view-phone"><KepalaHalaman judul="Detail Barang" kembali="/barang-temuan" labelKembali="Kembali ke Barang Temuan" /><section className="view-content" aria-busy="true" /><NavBawah aktif="Temuan" /></main>;
 
   if (muatan === null) return <main className="view-phone">
     <KepalaHalaman judul="Detail Barang" kembali="/barang-temuan" labelKembali="Kembali ke Barang Temuan" />
-    <section className="view-content"><div className="hasil-kosong"><div><h2>Laporan Tidak Ditemukan</h2><p>Laporan temuan ini tidak tersedia atau sudah dihapus.</p></div><Link href="/barang-temuan">Kembali ke Barang Temuan</Link></div></section>
+    <section className="view-content"><div className="hasil-kosong"><div>
+      <h2>{galat ? 'Data Gagal Dimuat' : 'Laporan Tidak Ditemukan'}</h2>
+      <p>{galat || 'Laporan temuan ini tidak tersedia atau sudah dihapus.'}</p>
+    </div><Link href="/barang-temuan">Kembali ke Barang Temuan</Link></div></section>
     <NavBawah aktif="Temuan" />
   </main>;
 
@@ -71,14 +93,12 @@ export default function HalamanDetailBarang() {
         <div><span>Status Laporan</span><strong>{info.statusLaporan}</strong></div>
       </div>
 
+      <Suspense fallback={null}><PemberitahuanKecocokan /></Suspense>
+      {info.deskripsi && <div className="found-description"><strong>Deskripsi</strong><p>{info.deskripsi}</p></div>}
       {ditolakMilikSendiri ? <Pemberitahuan nada="bahaya" judul="Tidak Dapat Mengajukan Klaim">Kamu tidak dapat mengklaim barang dari laporan temuan yang kamu buat sendiri.</Pemberitahuan>
         : menungguPenyerahan ? <Pemberitahuan nada="peringatan" judul="Barang Belum Tersedia">Barang masih menunggu penyerahan ke Pos Drop-off dan belum dapat diklaim.</Pemberitahuan>
-        : <>
-          <PemberitahuanKecocokan />
-          <div className="found-description"><strong>Deskripsi</strong><p>{info.deskripsi}</p></div>
-          <p className="found-description">{dapatDiklaim ? 'Barang tersedia untuk diklaim. Ajukan klaim untuk melanjutkan ke proses klaim.' : 'Barang ini sudah tidak tersedia untuk diklaim.'}</p>
-          {galat && <Pemberitahuan nada="bahaya">{galat}</Pemberitahuan>}
-        </>}
+        : !galat && <p className="found-description">{dapatDiklaim ? 'Barang tersedia untuk diklaim. Ajukan klaim untuk melanjutkan ke proses klaim.' : 'Barang ini sudah tidak tersedia untuk diklaim.'}</p>}
+      {galat && <Pemberitahuan nada="bahaya">{galat}</Pemberitahuan>}
     </section>
 
     <div className="actions">
@@ -91,7 +111,10 @@ export default function HalamanDetailBarang() {
 }
 
 function PemberitahuanKecocokan() {
-  const [cocok, setCocok] = useState(false);
-  useEffect(() => setCocok(new URLSearchParams(window.location.search).get('cocok') === '1'), []);
-  return cocok ? <Pemberitahuan nada="info">Barang ini terindikasi cocok dengan laporan kehilangan kamu.</Pemberitahuan> : null;
+  const parameter = useSearchParams();
+  if (parameter.get('cocok') !== '1') return null;
+  if (parameter.get('laporan') === 'tersimpan') {
+    return <Pemberitahuan nada="info" judul="Laporan Kehilangan Tersimpan">Laporan kehilanganmu sudah ditautkan ke laporan temuan ini.</Pemberitahuan>;
+  }
+  return <Pemberitahuan nada="info" judul="Kecocokan Barang">Barang ini terindikasi cocok dengan laporan kehilanganmu.</Pemberitahuan>;
 }

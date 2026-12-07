@@ -1,6 +1,6 @@
 -- Perbaikan UC-01. Pertahankan aturan Project FITS: mahasiswa memakai email
 -- NRP@student.its.ac.id, petugas dibuat pengelola dengan @its.ac.id tanpa NRP.
--- Bandingkan email mahasiswa secara langsung agar tidak bergantung pada escape regex.
+-- Sudah termasuk pengecekan NRP yang masih terdaftar walaupun akun belum diverifikasi.
 -- Aman dijalankan ulang lewat Supabase SQL Editor.
 begin;
 
@@ -28,14 +28,22 @@ begin
   if v_email <> (v_nrp || '@student.its.ac.id') then
     raise exception 'Gunakan email mahasiswa yang sesuai NRP.';
   end if;
-  -- Lepaskan NRP yang tertahan akun lama yang tidak diverifikasi selama 24 jam.
-  delete from public.profil p
-    using auth.users u
-    where p.nrp = v_nrp and u.id = p.id and u.id <> new.id
-      and u.email_confirmed_at is null and u.created_at < now() - interval '24 hours';
   insert into public.profil (id, nama, nrp) values (new.id, v_nama, v_nrp);
   return new;
 end;
 $$;
+
+create or replace function public.nrp_terpakai_uc01(p_nrp text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.profil p where p.nrp = trim(p_nrp));
+$$;
+
+revoke all on function public.nrp_terpakai_uc01(text) from public;
+grant execute on function public.nrp_terpakai_uc01(text) to anon, authenticated;
 
 commit;

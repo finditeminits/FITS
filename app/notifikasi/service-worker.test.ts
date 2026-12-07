@@ -44,4 +44,11 @@ describe('Service worker notifikasi UC-09', () => {
     expect(fokus).toHaveBeenCalledOnce();
     expect(worker.bukaHalaman).not.toHaveBeenCalled();
   });
+
+  it('membuka tautan untuk notifikasi yang dipilih dari luar aplikasi', async () => {
+    const worker = muatWorker();
+    const id = '00000000-0000-0000-0000-000000000001';
+    await worker.kirim('notificationclick', { notification: { data: { id }, close: vi.fn() } });
+    expect(worker.bukaHalaman).toHaveBeenCalledWith(`https://fits.example.test/notifikasi?buka=${id}`);
+  });
 });

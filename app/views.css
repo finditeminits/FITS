@@ -213,15 +213,6 @@
   @apply text-fits-ink text-[12px];
 }
 
-.status-choice {
-  @apply flex items-center gap-[10px] [border:1px_solid_#dde1e7];
-  @apply rounded-[8px] p-[10px] text-[13px];
-}
-
-.status-choice input {
-  @apply w-[16px] h-[16px] [accent-color:#073a75];
-}
-
 .documentation {
   @apply flex flex-col gap-[6px] text-[13px];
 }

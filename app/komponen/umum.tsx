@@ -1,6 +1,7 @@
-import Link from 'next/link';
+import Link, { type LinkProps } from 'next/link';
 import type { ReactNode } from 'react';
 import type { StatusLaporan } from '../../lib/fits/tipe';
+import { NAV_PETUGAS } from './navigasi-petugas';
 
 type Tab = 'Beranda' | 'Laporan' | 'Temuan' | 'Profil';
 
@@ -12,28 +13,21 @@ const TAB: { label: Tab; href: string; ikon: string }[] = [
   { label: 'Profil', href: '/profil', ikon: '/uc12/5c528.svg' },
 ];
 
-const TAB_PETUGAS: { label: 'Beranda' | 'Pekerjaan' | 'Barang' | 'Profil'; href: string; ikon: string }[] = [
-  { label: 'Beranda', href: '/', ikon: '/uc12/c9713.svg' },
-  { label: 'Pekerjaan', href: '/petugas', ikon: '/uc12/5ab5d.svg' },
-  { label: 'Barang', href: '/verifikasi-klaim', ikon: '/uc12/985aa.svg' },
-  { label: 'Profil', href: '/profil', ikon: '/uc12/5c528.svg' },
-];
-
-function BarBawah({ daftar, aktif, label }: { daftar: { label: string; href: string; ikon: string }[]; aktif: string; label: string }) {
+function BarBawah({ daftar, aktif, label, onNavigate }: { daftar: readonly { label: string; href: string; ikon: string }[]; aktif?: string; label: string; onNavigate?: LinkProps['onNavigate'] }) {
   return <nav className="sticky bottom-0 z-30 flex h-[72px] shrink-0 border-t border-[#dde1e7] bg-white" aria-label={label}>
-    {daftar.map(tab => <Link key={tab.label} href={tab.href} className={'flex flex-1 flex-col items-center justify-center gap-[5px] text-[11px] no-underline ' + (tab.label === aktif ? 'border-t-2 border-[#073a75] font-semibold text-[#073a75]' : 'text-gray-500')} aria-current={tab.label === aktif ? 'page' : undefined}>
+    {daftar.map(tab => <Link key={tab.label} href={tab.href} onNavigate={onNavigate} className={'flex min-w-0 flex-1 flex-col items-center justify-center gap-[5px] px-1 text-center text-[11px] leading-tight no-underline ' + (tab.label === aktif ? 'border-t-2 border-[#073a75] font-semibold text-[#073a75]' : 'text-gray-500')} aria-current={tab.label === aktif ? 'page' : undefined}>
       <img className="h-[19px] w-[19px]" src={tab.ikon} alt="" />
       <span>{tab.label}</span>
     </Link>)}
   </nav>;
 }
 
-export function NavBawah({ aktif }: { aktif: Tab }) {
+export function NavBawah({ aktif }: { aktif?: Tab }) {
   return <BarBawah daftar={TAB} aktif={aktif} label="Navigasi utama" />;
 }
 
-export function NavPetugas({ aktif }: { aktif: 'Pekerjaan' | 'Barang' }) {
-  return <BarBawah daftar={TAB_PETUGAS} aktif={aktif} label="Navigasi petugas" />;
+export function NavPetugas({ aktif, onNavigate }: { aktif: typeof NAV_PETUGAS[number]['label']; onNavigate?: LinkProps['onNavigate'] }) {
+  return <BarBawah daftar={NAV_PETUGAS} aktif={aktif} label="Navigasi petugas" onNavigate={onNavigate} />;
 }
 
 export function KepalaHalaman({ judul, kembali, labelKembali, onKembali }: { judul: string; kembali?: string; labelKembali: string; onKembali?: () => void }) {

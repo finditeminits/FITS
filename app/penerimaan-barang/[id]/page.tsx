@@ -7,7 +7,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { KepalaHalaman } from '../../komponen/umum';
 import { cekPetugas } from '../../verifikasi-klaim/repository';
 import type { AksesPetugas } from '../../verifikasi-klaim/types';
-import { ambilPenerimaan, gantiPos, tolakPenerimaan as tolakPenerimaanRepo, waktuWIB } from '../repository';
+import { ambilPenerimaan, gantiPos, lewatBatas, tolakPenerimaan as tolakPenerimaanRepo, waktuWIB } from '../repository';
 import type { DataPenerimaan } from '../types';
 import '../penerimaan-barang.css';
 
@@ -54,10 +54,11 @@ export default function PenerimaanBarang() {
     setProses(true); setPesan(null);
     const galat = await tolakPenerimaanRepo(laporan.id, alasanTolak);
     if (galat) { setProses(false); setPesan({ nada: 'galat', teks: galat }); return; }
-    router.push(`/petugas?penerimaan=ditolak&nomor=${encodeURIComponent(laporan.nomor_laporan)}`);
+    router.push(`/petugas?tab=serah-terima&penerimaan=ditolak&nomor=${encodeURIComponent(laporan.nomor_laporan)}`);
   }
 
   const posBerbeda = !!laporan && !!pos && pos !== laporan.id_pos_drop_off;
+  const lewatBatasPenyerahan = laporan != null && lewatBatas(laporan.batas_penyerahan);
 
   return <main className="view-phone uc11">
     <KepalaHalaman judul="Penerimaan Barang" labelKembali="Kembali ke Halaman Petugas" kembali="/petugas" />
@@ -72,6 +73,10 @@ export default function PenerimaanBarang() {
       {akses === 'petugas' && laporan === null && !galatMuat && <p className="uc11-info">Laporan Temuan tidak ditemukan.</p>}
       {akses === 'petugas' && laporan && <>
         {laporan.status_laporan !== 'Menunggu Penyerahan' && <p className="uc11-peringatan">Laporan ini berstatus {laporan.status_laporan} dan tidak menunggu penyerahan.</p>}
+        {/* UC-07/UC-11: penemu menyerahkan Barang paling lambat 24 jam setelah melapor. */}
+        {laporan.status_laporan === 'Menunggu Penyerahan' && laporan.batas_penyerahan && (lewatBatasPenyerahan
+          ? <p className="uc11-galat" role="alert">Batas penyerahan sudah lewat sejak {waktuWIB(laporan.batas_penyerahan)}. Laporan akan dibatalkan Sistem bila belum diterima.</p>
+          : <p className="uc11-peringatan">Batas penyerahan barang: 24 jam, sampai {waktuWIB(laporan.batas_penyerahan)}.</p>)}
         <article className="uc11-kartu">
           {laporan.url_foto ? <img className="uc11-foto" src={laporan.url_foto} alt={`Foto ${laporan.barang_nama}`} /> : <div className="uc11-foto grid place-items-center text-xs text-gray-500">Foto belum tersedia</div>}
           <h2>{laporan.barang_nama}</h2>
@@ -87,8 +92,8 @@ export default function PenerimaanBarang() {
           <h3>Pos Drop-off</h3>
           <p className="uc11-info">Rekomendasi Sistem: <b>{laporan.pos_drop_off ?? 'belum ditentukan'}</b>. Ubah bila barang diserahkan ke pos lain.</p>
           <label className="uc11-label">Pos penerima
-            <select className="uc11-pilih" value={pos} onChange={(e) => { setPos(e.target.value); setPesan(null); }} disabled={laporan.status_laporan !== 'Menunggu Penyerahan'}>
-              <option value="">Pilih Pos Drop-off</option>
+            <select className="uc11-pilih" value={pos} onChange={(e) => { setPos(e.target.value); setPesan(null); }} disabled={proses || lewatBatasPenyerahan || laporan.status_laporan !== 'Menunggu Penyerahan'}>
+              <option value="" disabled>Pilih Pos Drop-off</option>
               {laporan.daftar_pos.map((p) => <option key={p.id} value={p.id}>{p.nama}</option>)}
             </select>
           </label>
@@ -99,7 +104,13 @@ export default function PenerimaanBarang() {
 
         {laporan.status_laporan === 'Menunggu Penyerahan' && <div className="uc11-aksi">
           <p className="uc11-info">Cocokkan Barang fisik dengan Foto Barang dan deskripsi di atas, lalu periksa Pertanyaan Verifikasi bersama penemu.</p>
-          <Link className="uc11-tombol" href={`/penerimaan-barang/${laporan.id}/validasi`} aria-disabled={posBerbeda} onClick={(e) => { if (posBerbeda) { e.preventDefault(); setPesan({ nada: 'galat', teks: 'Simpan Pos Drop-off terlebih dahulu.' }); } }}>Validasi Pertanyaan</Link>
+          {lewatBatasPenyerahan
+            ? <button type="button" className="uc11-tombol" disabled>Validasi Pertanyaan</button>
+            : <Link className="uc11-tombol" href={`/penerimaan-barang/${laporan.id}/validasi`} onClick={(e) => {
+                if (pos && !posBerbeda && !proses) return;
+                e.preventDefault();
+                if (!proses) setPesan({ nada: 'galat', teks: 'Pilih dan simpan Pos Drop-off terlebih dahulu.' });
+              }}>Validasi Pertanyaan</Link>}
           {!konfirmasiTolak
             ? <button type="button" className="uc11-tombol-bahaya" onClick={() => setKonfirmasiTolak(true)}>Tolak Penerimaan</button>
             : <div className="uc11-kartu">

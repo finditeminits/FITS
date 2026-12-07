@@ -4,7 +4,7 @@ FITS menggunakan Next.js, React, TypeScript, Tailwind CSS, dan Supabase.
 
 Jalankan `npm install`, lalu `npm run dev`.
 
-Untuk fitur UC-05, salin `.env.example` menjadi `.env.local` dan isi URL serta publishable key proyek Supabase. Masuk menggunakan akun Supabase Auth melalui `/masuk`, lalu buat laporan melalui `/lapor-hilang`. Laporan yang tersimpan dapat dilihat di `/lapor-hilang/laporan`.
+Untuk fitur UC-05, salin `.env.example` menjadi `.env.local` dan isi URL serta publishable key proyek Supabase. Masuk menggunakan akun Supabase Auth melalui `/masuk`, lalu buat laporan melalui `/lapor-hilang`. Laporan yang tersimpan dapat dilihat di `/laporan`.
 
 Penyimpanan foto UC-05 membutuhkan bucket privat `foto-kehilangan` dan kebijakan Storage. Tampilan `/laporan` masih menggunakan data contoh.
 
@@ -39,4 +39,4 @@ UC-15 dan UC-16 menggunakan Supabase. Masuk dengan akun yang memiliki peran `pet
 
 Di Next.js App Router, folder dan file `page.tsx` menentukan alamat halaman. Proyek ini tidak memakai file view PHP atau `web.php`.
 
-Tautan email Supabase Auth memakai callback `/uc01/terverifikasi` dan `/uc03/reset` dari domain deploy. Daftarkan kedua alamat itu di Redirect URLs. Next.js meneruskan alamat tersebut ke `/daftar/terverifikasi` dan `/lupa-kata-sandi/reset`. UC-09 memakai [worker push di Supabase](database/sql/README.md#uc-09-notifikasi-perangkat).
+Di Supabase Auth, isi Site URL dengan domain deploy. Tambahkan dua URL lengkap dari domain tersebut ke Redirect URLs, yaitu `/uc01/terverifikasi` untuk konfirmasi akun dan `/lupa-kata-sandi/reset` untuk pemulihan kata sandi. Next.js masih menerima alamat lama `/uc03/reset` untuk email yang sudah dikirim. UC-09 memakai [worker push di Supabase](database/sql/README.md#uc-09-notifikasi-perangkat).

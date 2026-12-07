@@ -3,8 +3,8 @@ import { validasiDataHilang, validasiDataTemuan, validasiLokasiHilang, validasiL
 
 describe('validasi UC-05', () => {
   test('tiap isian wajib yang kosong diberi pesan', () => {
-    expect(Object.keys(validasiDataHilang({ barang: ' ', deskripsi: '' })).sort()).toEqual(['barang', 'deskripsi']);
-    expect(validasiDataHilang({ barang: 'Dompet', deskripsi: 'Coklat' })).toEqual({});
+    expect(Object.keys(validasiDataHilang({ barang: ' ', kategori: '', deskripsi: '' })).sort()).toEqual(['barang', 'deskripsi', 'kategori']);
+    expect(validasiDataHilang({ barang: 'Dompet', kategori: 'Dompet/KTP', deskripsi: 'Coklat' })).toEqual({});
   });
   test('lokasi: butuh minimal satu lokasi atau isian lokasi baru', () => {
     expect(validasiLokasiHilang({ jumlahLokasi: 0, lokasiBaru: '', lokasiLain: false })).toHaveProperty('lokasi');

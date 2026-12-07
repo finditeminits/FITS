@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { isGalatKadaluarsa, urlDetailLaporan, urlSetelahKadaluarsa, urlSetelahPerpanjang } from './repository';
+import { bolehDiperpanjang, isGalatKadaluarsa, urlDetailLaporan, urlSetelahKadaluarsa, urlSetelahPerpanjang } from './repository';
 
 describe('UC-10 alur kembali Perpanjang Laporan', () => {
+  it('hanya membuka form untuk laporan Aktif dengan sisa 0 sampai 3 hari', () => {
+    const laporan = { id: 'abc-1', nomor_laporan: 'LH-1', barang_nama: 'Dompet', tanggal_kadaluarsa: '2026-12-08', status_laporan: 'Aktif' };
+    expect(bolehDiperpanjang({ ...laporan, sisa_hari: null })).toBe(false);
+    expect(bolehDiperpanjang({ ...laporan, sisa_hari: -1 })).toBe(false);
+    expect(bolehDiperpanjang({ ...laporan, sisa_hari: 0 })).toBe(true);
+    expect(bolehDiperpanjang({ ...laporan, sisa_hari: 3 })).toBe(true);
+    expect(bolehDiperpanjang({ ...laporan, sisa_hari: 4 })).toBe(false);
+    expect(bolehDiperpanjang({ ...laporan, sisa_hari: 1, status_laporan: 'Selesai' })).toBe(false);
+  });
+
   it('mengenali galat RPC karena laporan sudah kadaluarsa', () => {
     expect(isGalatKadaluarsa('Laporan sudah kadaluarsa, buat laporan baru')).toBe(true);
     expect(isGalatKadaluarsa('LAPORAN SUDAH KADALUARSA')).toBe(true);
     expect(isGalatKadaluarsa('Durasi tidak valid')).toBe(false);
+    expect(isGalatKadaluarsa('column tanggal_kadaluarsa does not exist')).toBe(false);
     expect(isGalatKadaluarsa('')).toBe(false);
   });
 

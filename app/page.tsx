@@ -4,17 +4,14 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from './supabase';
-import { formatTanggal } from '../lib/fits/laporan-temuan';
-import { ambilRepositori } from '../lib/fits/repositori';
-import type { InfoPublik } from '../lib/fits/tipe';
-import { LencanaStatus } from './komponen/umum';
 import { SapaanBeranda } from './komponen/sapaan-beranda';
 import { Bertahap, KartuTautan, Muncul } from './komponen/gerak';
 import { LoncengNotifikasi } from './notifikasi/LoncengNotifikasi';
+import { TemuanTerbaru } from './komponen/temuan-terbaru';
+import { cekPetugas } from './verifikasi-klaim/repository';
+import { tujuanPemulihanDariBeranda } from '../lib/supabase/konfigurasi';
 import './home.css';
 import logo from './logo.png';
-
-const JUMLAH_TERBARU = 3;
 
 const navigation = [
   { label: 'Beranda', href: '/', icon: '/icons/c9713.svg', active: true },
@@ -26,32 +23,29 @@ const navigation = [
 export default function Home() {
   const router = useRouter();
   // UC-02: Halaman Login jadi halaman awal; pengguna tanpa sesi diarahkan ke /masuk.
-  // 'memeriksa' menahan isi Beranda supaya tidak berkedip sebelum pengalihan.
-  const [sesi, setSesi] = useState<'memeriksa' | 'masuk' | 'kosong'>(supabase ? 'memeriksa' : 'masuk');
+  // UC-02 alternate 6: bagi Petugas, Halaman Petugas menggantikan Beranda.
+  // 'memeriksa' dan 'peran' menahan isi Beranda supaya tidak berkedip sebelum pengalihan.
+  const [sesi, setSesi] = useState<'memeriksa' | 'peran' | 'masuk' | 'kosong'>(supabase ? 'memeriksa' : 'masuk');
 
   useEffect(() => {
+    const tujuanPemulihan = tujuanPemulihanDariBeranda(new URL(window.location.href));
+    if (tujuanPemulihan) { window.location.replace(tujuanPemulihan); return; }
     if (!supabase) return;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_, sesiAuth) => {
-      setSesi(sesiAuth?.user ? 'masuk' : 'kosong');
+      setSesi((lama) => sesiAuth?.user ? (lama === 'masuk' ? 'masuk' : 'peran') : 'kosong');
     });
     return () => subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
     if (sesi === 'kosong') router.replace('/masuk');
-  }, [sesi, router]);
-
-  // undefined = masih memuat, null = gagal dimuat
-  const [temuan, setTemuan] = useState<InfoPublik[] | null | undefined>(undefined);
-
-  useEffect(() => {
-    if (sesi !== 'masuk') return;
+    if (sesi !== 'peran') return;
     let aktif = true;
-    void (async () => ambilRepositori().ambilTemuanTerbaru(JUMLAH_TERBARU))()
-      .then(daftar => { if (aktif) setTemuan(daftar); })
-      .catch(() => { if (aktif) setTemuan(null); });
+    cekPetugas()
+      .then((akses) => { if (!aktif) return; if (akses === 'petugas') router.replace('/petugas'); else setSesi('masuk'); })
+      .catch(() => { if (aktif) setSesi('masuk'); });
     return () => { aktif = false; };
-  }, [sesi]);
+  }, [sesi, router]);
 
   if (sesi !== 'masuk') return <main className="home-phone"><p className="home-content" role="status">Memuat...</p></main>;
 
@@ -79,15 +73,7 @@ export default function Home() {
       </Bertahap>
 
       <Muncul jeda={0.25} className="home-section-heading"><h2>Barang Temuan Terbaru</h2><Link href="/barang-temuan">Lihat Semua</Link></Muncul>
-      {temuan?.length ? <Bertahap className="home-recent-list">
-        {temuan.map(item => <KartuTautan className="home-find-card" href={`/barang-temuan/${item.id}`} key={item.id} angkat={2}>
-          <img src={item.fotoBarang} alt={item.namaBarang} />
-          <span className="find-copy"><strong>{item.namaBarang}</strong><span>{item.lokasi}</span><small>{formatTanggal(item.tanggalPenemuan)}</small></span>
-          <span className="find-status"><LencanaStatus status={item.statusLaporan} /></span>
-        </KartuTautan>)}
-      </Bertahap> : <p className="home-recent-empty" role={temuan === null ? 'alert' : 'status'}>
-        {temuan === undefined ? 'Memuat barang temuan...' : temuan === null ? 'Barang temuan belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.' : 'Belum ada barang temuan yang dilaporkan.'}
-      </p>}
+      <TemuanTerbaru />
     </section>
 
     <nav className="home-nav" aria-label="Navigasi utama">

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import IzinPush, { PeringatanIzinPush } from './IzinPush';
-import { ambilNotifikasi, bukaNotifikasi } from './repository';
+import { ambilNotifikasi, ambilNotifikasiUntukDibuka, bukaNotifikasi } from './repository';
 import { NavBawah } from '../komponen/umum';
 import type { HasilNotifikasi, JenisNotifikasi, Notifikasi } from './types';
 
@@ -30,17 +30,21 @@ export default function HalamanNotifikasi() {
     let terpasang = true;
     const id = new URLSearchParams(window.location.search).get('buka');
     if (id) setTujuanLogin(`/masuk?next=${encodeURIComponent(`/notifikasi?buka=${id}`)}`);
-    void ambilNotifikasi().then(async (data) => {
+    void (async () => {
+      const notifikasi = id ? await ambilNotifikasiUntukDibuka(id) : null;
       if (!terpasang) return;
-      setHasil(data);
-      const notifikasi = data.status === 'ok' && data.daftar.find((item) => item.id === id);
       if (notifikasi) {
         const tujuan = await bukaNotifikasi(notifikasi);
-        if (terpasang) {
-          if (tujuan === '/notifikasi') setHasil(await ambilNotifikasi());
+        if (!terpasang) return;
+        if (tujuan !== '/notifikasi') {
           router.replace(tujuan);
+          return;
         }
       }
+      const data = await ambilNotifikasi();
+      if (terpasang) setHasil(data);
+    })().catch(() => {
+      if (terpasang) setHasil({ status: 'galat', pesan: 'Notifikasi belum bisa dimuat. Coba muat ulang halaman.' });
     });
     return () => { terpasang = false; };
   }, [router]);
@@ -85,6 +89,6 @@ export default function HalamanNotifikasi() {
         <IzinPush />
       </>}
     </section>
-    <NavBawah aktif="Beranda" />
+    <NavBawah />
   </main>;
 }

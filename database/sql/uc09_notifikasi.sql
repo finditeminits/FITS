@@ -19,7 +19,7 @@ begin
       id_klaim uuid,
       sudah_dibaca boolean not null default false,
       dibaca_pada timestamptz,
-      -- Notifikasi push ke perangkat belum disambungkan; notifikasi tetap tampil di halaman /uc09.
+      -- Antrean push mengubah status ini bila akun memiliki perangkat yang terdaftar.
       status_pengiriman text not null default 'Izin Nonaktif'
         check (status_pengiriman in ('Belum Dikirim', 'Terkirim', 'Gagal', 'Izin Nonaktif')),
       created_at timestamptz not null default now()
@@ -35,15 +35,13 @@ end $$;
 
 -- Masa aktif laporan kehilangan (dipakai N4). Definisi sama dengan uc08 dan uc10_02.
 alter table public.laporan_kehilangan
-  add column if not exists tanggal_kadaluarsa date
-  default ((now() at time zone 'Asia/Jakarta')::date + 30);
--- Saat kolom ditambahkan, default now() mengisi laporan lama dengan tanggal hari itu + 30,
--- bukan tanggal pembuatan + 30. Laporan yang belum pernah diperpanjang dikembalikan ke
--- tanggal pembuatan + 30. Aman dijalankan ulang; laporan yang sudah diperpanjang tidak diubah.
+  add column if not exists tanggal_kadaluarsa date;
+alter table public.laporan_kehilangan
+  alter column tanggal_kadaluarsa set default ((now() at time zone 'Asia/Jakarta')::date + 30);
+-- Isi tanggal laporan lama yang masih kosong dan pertahankan tanggal yang sudah tersimpan.
 update public.laporan_kehilangan k
   set tanggal_kadaluarsa = (k.created_at at time zone 'Asia/Jakarta')::date + 30
-  where (to_jsonb(k) ->> 'terakhir_diperpanjang') is null
-    and k.tanggal_kadaluarsa is distinct from (k.created_at at time zone 'Asia/Jakarta')::date + 30;
+  where k.tanggal_kadaluarsa is null;
 
 -- Dipakai use case lain (UC-15, UC-16, ...) untuk membuat notifikasi. Tidak bisa dipanggil langsung dari aplikasi.
 create or replace function public.buat_notifikasi(
@@ -113,18 +111,23 @@ declare
   r record;
 begin
   for r in
-    select k.id, k.id_pembuat, k.barang_nama, k.created_at
+    select k.id, k.id_pembuat, k.barang_nama,
+           coalesce((to_jsonb(k) ->> 'terakhir_diperpanjang')::timestamptz, k.created_at) as awal_masa_aktif
     from public.laporan_kehilangan k
     where k.status_laporan::text = 'Aktif'
       and ((select auth.uid()) is null or k.id_pembuat = (select auth.uid()))
       and k.tanggal_kadaluarsa - (now() at time zone 'Asia/Jakarta')::date between 0 and 3
-      and not exists (
-        select 1 from public.notifikasi n
-        where n.id_laporan_kehilangan = k.id and n.jenis = 'Tanggal Kadaluarsa'
-          and n.created_at > k.created_at
-          and n.created_at > coalesce((to_jsonb(k) ->> 'terakhir_diperpanjang')::timestamptz, k.created_at)
-      )
+    order by k.id
+    for update of k skip locked
   loop
+    -- Cek lagi setelah baris laporan terkunci agar jadwal dan halaman Notifikasi tidak membuat peringatan ganda.
+    if exists (
+      select 1 from public.notifikasi n
+      where n.id_laporan_kehilangan = r.id and n.jenis = 'Tanggal Kadaluarsa'
+        and n.created_at >= r.awal_masa_aktif
+    ) then
+      continue;
+    end if;
     perform public.buat_notifikasi(
       r.id_pembuat, 'Tanggal Kadaluarsa',
       'Laporan kehilangan ' || lower(r.barang_nama) || ' mendekati tanggal kadaluarsa. Perpanjang laporan agar tetap aktif.',

@@ -7,7 +7,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { KepalaHalaman } from '../../../komponen/umum';
 import { cekPetugas } from '../../../verifikasi-klaim/repository';
 import type { AksesPetugas } from '../../../verifikasi-klaim/types';
-import { adaMenungguGanti, ambilPenerimaan, bisaDiterima, mintaGantiPertanyaan, periksaCatatanIsi, terimaBarang } from '../../repository';
+import { adaMenungguGanti, ambilPenerimaan, bisaDiterima, lewatBatas, mintaGantiPertanyaan, periksaCatatanIsi, terimaBarang } from '../../repository';
 import type { DataPenerimaan, StatusPertanyaan } from '../../types';
 import '../../penerimaan-barang.css';
 
@@ -24,6 +24,7 @@ export default function ValidasiPertanyaan() {
   const [akses, setAkses] = useState<AksesPetugas | null>(null);
   const [laporan, setLaporan] = useState<DataPenerimaan | null | undefined>(undefined);
   const [catatan, setCatatan] = useState('');
+  const [catatanKosong, setCatatanKosong] = useState(false);
   const [galat, setGalat] = useState('');
   const [konfirmasiGanti, setKonfirmasiGanti] = useState<string | null>(null);
   const [proses, setProses] = useState(false);
@@ -50,24 +51,33 @@ export default function ValidasiPertanyaan() {
     event.preventDefault();
     if (!laporan || proses) return;
     const galatCatatan = periksaCatatanIsi(catatan);
+    setCatatanKosong(!!galatCatatan);
     setGalat(galatCatatan ?? '');
     if (galatCatatan) return;
+    if (!bisaDiterima(laporan)) {
+      setGalat('Penerimaan belum dapat disimpan. Periksa kembali batas waktu, Pos Drop-off, dan pertanyaan verifikasi.');
+      return;
+    }
     setProses(true);
     const hasil = await terimaBarang(laporan.id, catatan);
     if ('galat' in hasil) { setProses(false); setGalat(hasil.galat); await muat(); return; }
-    router.replace(`/petugas?diterima=${encodeURIComponent(hasil.nomor)}`);
+    router.replace(`/petugas?tab=serah-terima&diterima=${encodeURIComponent(hasil.nomor)}`);
   }
 
   const menungguGanti = !!laporan && adaMenungguGanti(laporan.pertanyaan);
+  const lewatBatasPenyerahan = laporan != null && lewatBatas(laporan.batas_penyerahan);
 
   // Alternate 3: muat ulang berkala selama menunggu penemu mengganti; berhenti bila tab tersembunyi atau halaman dilepas.
   useEffect(() => {
     if (!menungguGanti) return;
+    let aktif = true;
     // Galat jaringan sesaat saat memuat ulang diabaikan supaya data yang tampil tidak hilang.
     const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') ambilPenerimaan(id).then(setLaporan).catch(() => {});
+      if (document.visibilityState === 'visible') {
+        ambilPenerimaan(id).then(data => { if (aktif) setLaporan(data); }).catch(() => {});
+      }
     }, 5000);
-    return () => clearInterval(timer);
+    return () => { aktif = false; clearInterval(timer); };
   }, [menungguGanti, id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <main className="view-phone uc11">
@@ -80,6 +90,7 @@ export default function ValidasiPertanyaan() {
       {akses === 'bukan-petugas' && <p className="uc11-galat" role="alert">Halaman ini khusus untuk Petugas.</p>}
       {akses === 'petugas' && laporan === undefined && <p className="uc11-info">Memuat pertanyaan...</p>}
       {akses === 'petugas' && laporan === null && !galat && <p className="uc11-info">Laporan Temuan tidak ditemukan.</p>}
+      {laporan === null && galat && <p className="uc11-galat" role="alert">{galat}</p>}
       {akses === 'petugas' && laporan && <>
         <article className="uc11-kartu">
           <h2>{laporan.barang_nama}</h2>
@@ -95,7 +106,7 @@ export default function ValidasiPertanyaan() {
             <strong>{p.urutan}. {p.teks}</strong>
             <span className="rahasia">Jawaban rahasia: {p.jawaban_rahasia}</span>
             {p.status === 'Diganti' && <span className="uc11-info" role="status">Menunggu penemu mengganti pertanyaan...</span>}
-            {p.status === 'Draf' && laporan.status_laporan === 'Menunggu Penyerahan' && (konfirmasiGanti === p.id
+            {p.status === 'Draf' && laporan.status_laporan === 'Menunggu Penyerahan' && !lewatBatasPenyerahan && (konfirmasiGanti === p.id
               ? <span className="flex flex-wrap items-center gap-2">Minta penemu mengganti pertanyaan ini?
                   <button type="button" className="uc11-tombol-kecil" onClick={() => mintaGanti(p.id)} disabled={proses}>Ya, Minta Ganti</button>
                   <button type="button" className="uc11-tombol-kecil !border-[#dde1e7] !text-gray-600" onClick={() => setKonfirmasiGanti(null)} disabled={proses}>Batal</button>
@@ -111,11 +122,16 @@ export default function ValidasiPertanyaan() {
 
         {laporan.status_laporan === 'Menunggu Penyerahan' && <form className="uc11-kartu" onSubmit={terima} noValidate>
           <label className="uc11-label">Catatan isi Barang <span className="font-normal text-[#6b7280]">(wajib)</span>
-            <textarea rows={3} value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Contoh: dompet berisi KTM, 2 kartu ATM, uang Rp50.000" />
+            <textarea rows={3} value={catatan} disabled={proses} aria-invalid={catatanKosong} onChange={(e) => {
+              setCatatan(e.target.value);
+              if (catatanKosong) { setCatatanKosong(false); setGalat(''); }
+            }} placeholder="Contoh: dompet berisi KTM, 2 kartu ATM, uang Rp50.000" />
           </label>
           {galat && <p className="uc11-galat" role="alert">{galat}</p>}
           <button type="submit" className="uc11-tombol" disabled={proses || !bisaDiterima(laporan)}>{proses ? 'Menyimpan...' : 'Terima Barang'}</button>
-          {!bisaDiterima(laporan) && !menungguGanti && <p className="uc11-info">Laporan harus memiliki dua Pertanyaan Verifikasi untuk divalidasi.</p>}
+          {lewatBatasPenyerahan ? <p className="uc11-peringatan">Batas penyerahan barang sudah lewat.</p>
+            : !laporan.id_pos_drop_off ? <p className="uc11-peringatan">Tetapkan Pos Drop-off dari Halaman Penerimaan Barang.</p>
+            : !bisaDiterima(laporan) && !menungguGanti && <p className="uc11-info">Laporan harus memiliki dua Pertanyaan Verifikasi untuk divalidasi.</p>}
         </form>}
         {laporan.status_laporan !== 'Menunggu Penyerahan' && <p className="uc11-peringatan">Laporan ini berstatus {laporan.status_laporan}.</p>}
       </>}

@@ -45,8 +45,19 @@ export function periksaIsian(isian: IsianDaftar): GalatIsian {
 
 // Tautan verifikasi di email mengarah ke halaman ini.
 function alamatVerifikasi(): string {
-  // Pertahankan alamat callback yang terdaftar di Supabase Auth.
+  // Callback ini terdaftar di Supabase. Next.js meneruskan ke halaman verifikasi.
   return `${window.location.origin}/uc01/terverifikasi`;
+}
+
+export function bacaTautanVerifikasi(alamat: URL) {
+  const fragmen = new URLSearchParams(alamat.hash.slice(1));
+  const adaGalat = ['error', 'error_code', 'error_description'].some(kunci =>
+    fragmen.has(kunci) || alamat.searchParams.has(kunci),
+  );
+  const access_token = fragmen.get('access_token');
+  const refresh_token = fragmen.get('refresh_token');
+  return !adaGalat && fragmen.get('type') === 'signup' && access_token && refresh_token
+    ? { access_token, refresh_token } : null;
 }
 
 // isTerpakai(nrp) -> daftar() -> terbitkanTautanVerifikasi() -> kirimKeEmail() (dikerjakan Supabase Auth)
@@ -67,11 +78,19 @@ export async function daftarAkun(isian: IsianDaftar): Promise<HasilDaftar> {
     options: { data: { nama: isian.nama.trim(), nrp }, emailRedirectTo: alamatVerifikasi() },
   });
   // Supabase tidak memberi galat untuk email yang sudah terdaftar; identities kosong menandakannya.
-  const emailTerpakai = /already registered/i.test(error?.message ?? '') || (data.user && data.user.identities?.length === 0);
+  const emailTerpakai = error?.code === 'user_already_exists' || error?.code === 'email_exists'
+    || /already registered/i.test(error?.message ?? '') || (data.user && data.user.identities?.length === 0);
   if (emailTerpakai) {
     return { status: 'galat', pesan: 'NRP atau email ITS sudah digunakan oleh akun lain.', galat: { email: 'Email sudah digunakan.' } };
   }
-  if (error) return { status: 'galat', pesan: 'Akun belum berhasil dibuat. Periksa NRP dan email ITS, lalu coba lagi.' };
+  if (error) {
+    if (error.status === 429) return { status: 'galat', pesan: 'Terlalu banyak permintaan. Tunggu sebentar sebelum mencoba lagi.' };
+    // Pengecekan ulang menangani dua pendaftaran yang memakai NRP sama secara bersamaan.
+    const { data: nrpTerpakai } = await supabase.rpc('nrp_terpakai_uc01', { p_nrp: nrp });
+    if (nrpTerpakai) return { status: 'galat', pesan: 'NRP sudah digunakan oleh akun lain.', galat: { nrp: 'NRP sudah digunakan.' } };
+    return { status: 'galat', pesan: 'Akun belum berhasil dibuat. Periksa NRP dan email ITS, lalu coba lagi.' };
+  }
+  if (!data.user) return { status: 'galat', pesan: 'Pendaftaran belum bisa dikonfirmasi. Coba lagi beberapa saat lagi.' };
   return { status: 'berhasil', email };
 }
 
@@ -79,5 +98,7 @@ export async function daftarAkun(isian: IsianDaftar): Promise<HasilDaftar> {
 export async function kirimUlangTautan(email: string): Promise<string | null> {
   if (!supabase) return 'Konfigurasi Supabase belum tersedia.';
   const { error } = await supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: alamatVerifikasi() } });
-  return error ? 'Tautan belum bisa dikirim ulang: ' + error.message : null;
+  if (!error) return null;
+  if (error.status === 429) return 'Tunggu sebentar sebelum meminta tautan verifikasi lagi.';
+  return 'Tautan verifikasi belum bisa dikirim ulang. Coba lagi beberapa saat lagi.';
 }

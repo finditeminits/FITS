@@ -17,7 +17,7 @@ alter table public.upaya_masuk enable row level security;
 revoke all on public.upaya_masuk from anon, authenticated;
 
 -- Alur dasar UC-02: Pengguna boleh mengisi NRP. Email akun dicari dari profil.
--- Hanya akun yang sudah diverifikasi yang dikembalikan. Null kalau tidak ada.
+-- Akun yang belum terverifikasi ikut ditemukan agar Auth dapat menawarkan kirim ulang.
 create or replace function public.email_dari_nrp_uc02(p_nrp text)
 returns text
 language sql
@@ -28,7 +28,8 @@ as $$
   select lower(u.email::text)
   from public.profil p
   join auth.users u on u.id = p.id
-  where p.nrp = trim(p_nrp) and u.email_confirmed_at is not null
+  where p.nrp = trim(p_nrp)
+  order by (u.email_confirmed_at is not null) desc, u.created_at desc
   limit 1;
 $$;
 
@@ -44,7 +45,7 @@ as $$
   where u.identitas = lower(trim(p_identitas)) and u.ditahan_sampai > now();
 $$;
 
--- Catat satu upaya masuk yang gagal. Mengembalikan waktu berakhirnya penahanan
+-- Catat satu upaya masuk yang gagal untuk email akun terdaftar. Mengembalikan waktu berakhirnya penahanan
 -- kalau upaya ini adalah kegagalan ketiga dalam 5 menit, selain itu null.
 create or replace function public.catat_gagal_masuk_uc02(p_identitas text)
 returns timestamptz
@@ -56,7 +57,7 @@ declare
   v_kunci text := lower(trim(coalesce(p_identitas, '')));
   v_baris public.upaya_masuk%rowtype;
 begin
-  if v_kunci = '' then
+  if v_kunci = '' or not exists (select 1 from auth.users u where lower(u.email::text) = v_kunci) then
     return null;
   end if;
   insert into public.upaya_masuk as u (identitas, jumlah_gagal, gagal_pertama)

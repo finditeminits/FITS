@@ -30,6 +30,12 @@ create policy "Foto temuan: lihat petugas" on storage.objects
   for select to authenticated
   using (bucket_id = 'foto-temuan' and public.is_petugas());
 
+-- Laporan lama yang masih Menunggu Penyerahan punya pertanyaan Aktif dari sebelum UC-11. Pertanyaan itu
+-- belum pernah divalidasi Petugas, jadi dikembalikan ke Draf agar bisa divalidasi dan diterima seperti laporan baru.
+update public.pertanyaan_verifikasi pv set status = 'Draf'
+  from public.laporan_temuan t
+  where t.id = pv.id_laporan and t.status_laporan::text = 'Menunggu Penyerahan' and pv.status::text = 'Aktif';
+
 -- Pertanyaan yang tampil untuk pengklaim (UC-14): Aktif (data lama) atau Tervalidasi oleh UC-11.
 -- Kolom dan urutannya sama dengan view asal di migrasi UC-14, jadi aplikasi tidak berubah.
 create or replace view public.v_pertanyaan_publik as
@@ -192,7 +198,7 @@ begin
     raise exception 'Halaman ini khusus untuk Petugas';
   end if;
   select t.id, t.nomor_laporan, t.barang_nama, t.id_pembuat, t.id_pos_drop_off, t.status_laporan::text as status,
-         pos.nama as pos_nama
+         t.batas_penyerahan, pos.nama as pos_nama
     into v_laporan
     from public.laporan_temuan t
     left join public.pos_drop_off pos on pos.id = t.id_pos_drop_off
@@ -204,7 +210,13 @@ begin
   if v_laporan.status <> 'Menunggu Penyerahan' then
     raise exception 'Barang ini sudah diterima atau tidak menunggu penyerahan';
   end if;
-  if nullif(trim(coalesce(p_catatan_isi, '')), '') is null then
+  if v_laporan.batas_penyerahan <= clock_timestamp() then
+    raise exception 'Batas penyerahan barang sudah lewat';
+  end if;
+  if v_laporan.id_pos_drop_off is null then
+    raise exception 'Tetapkan Pos Drop-off sebelum menerima barang';
+  end if;
+  if nullif(btrim(coalesce(p_catatan_isi, ''), E' \t\n\r'), '') is null then
     raise exception 'Isi catatan isi Barang';
   end if;
   select count(*) filter (where pv.status::text = 'Diganti'), count(*) filter (where pv.status::text = 'Draf')

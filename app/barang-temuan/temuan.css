@@ -366,3 +366,7 @@
 .filter-actions button:last-child {
   @apply flex-1 w-auto bg-[#ffcc29] border-0 text-[#1f2937];
 }
+
+.filter-actions button:last-child:disabled {
+  @apply cursor-not-allowed bg-[#e5e7eb] text-[#6b7280];
+}

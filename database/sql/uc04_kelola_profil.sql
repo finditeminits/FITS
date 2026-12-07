@@ -32,7 +32,7 @@ set search_path = ''
 as $$
 declare
   v_user uuid := (select auth.uid());
-  v_nama text := trim(coalesce(p_nama, ''));
+  v_nama text := regexp_replace(coalesce(p_nama, ''), '^[[:space:]]+|[[:space:]]+$', '', 'g');
 begin
   if v_user is null then
     raise exception 'Silakan masuk terlebih dahulu';

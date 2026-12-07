@@ -11,7 +11,7 @@ import { halamanAsal } from './repository';
 function HalamanKeluar() {
   const router = useRouter();
   const asal = halamanAsal(useSearchParams().get('kembali'));
-  return <main className="view-phone uc17"><PopupKeluar onBatal={() => router.replace(asal)} /></main>;
+  return <main className="view-phone uc17"><PopupKeluar asal={asal} onBatal={() => router.replace(asal)} /></main>;
 }
 
 export default function KeluarPage() {

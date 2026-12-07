@@ -2,38 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { formatTanggal, rentangTanggalCepat, tanggalHariIni } from '../../lib/fits/laporan-temuan';
+import { cariDaftarPublik, daftarKriteriaAktif, formatTanggal, hapusKriteria, kriteriaKosong, rentangTanggalCepat, tanggalHariIni } from '../../lib/fits/laporan-temuan';
 import { ambilRepositori } from '../../lib/fits/repositori';
-import type { InfoPublik, StatusLaporan } from '../../lib/fits/tipe';
+import { STATUS_LAPORAN, type InfoPublik, type KriteriaFilter, type StatusLaporan } from '../../lib/fits/tipe';
 import { LencanaStatus } from '../komponen/umum';
-
-// Data Laporan Temuan dimuat dari Supabase (v_laporan_publik)
-type Item = {
-  id: string;
-  name: string;
-  category: string;
-  location: string;
-  date: string;
-  status: StatusLaporan;
-  image: string;
-  description: string;
-};
-
-function keItem(info: InfoPublik): Item {
-  return {
-    id: info.id,
-    name: info.namaBarang,
-    category: info.kategori,
-    location: info.lokasi,
-    date: info.tanggalPenemuan,
-    status: info.statusLaporan,
-    image: info.fotoBarang,
-    description: info.deskripsi,
-  };
-}
-
-type Filters = { categories: string[]; location: string; from: string; to: string; statuses: string[] };
-const emptyFilters: Filters = { categories: [], location: '', from: '', to: '', statuses: [] };
 
 // Pilihan tanggal cepat pada Panel Filter: label dan jumlah hari mundur dari hari ini
 const TANGGAL_CEPAT = [['Hari Ini', 0], ['7 Hari', 7], ['30 Hari', 30]] as const;
@@ -51,76 +23,61 @@ const formatDate = (date: string) => formatTanggal(date);
 const isTidakTersedia = (status: StatusLaporan) => status === 'Selesai' || status === 'Diklaim';
 
 export default function BarangTemuan() {
-  const [items, setItems] = useState<Item[]>([]);
-  const [kategori, setKategori] = useState<string[]>([]);
-  const [lokasi, setLokasi] = useState<string[]>([]);
+  const [items, setItems] = useState<InfoPublik[]>([]);
+  const [kategoriMaster, setKategoriMaster] = useState<string[]>([]);
+  const [lokasiMaster, setLokasiMaster] = useState<string[]>([]);
   const [memuat, setMemuat] = useState(true);
   const [galatMuat, setGalatMuat] = useState('');
   const [query, setQuery] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
-  const [draft, setDraft] = useState<Filters>(emptyFilters);
-  const [filters, setFilters] = useState<Filters>(emptyFilters);
+  const [draft, setDraft] = useState<KriteriaFilter>(kriteriaKosong);
+  const [filters, setFilters] = useState<KriteriaFilter>(kriteriaKosong);
   const [newest, setNewest] = useState(true);
 
   useEffect(() => {
     let aktif = true;
     async function muat() {
       const repo = ambilRepositori();
-      return Promise.all([repo.ambilDaftarPublik(), repo.ambilKategori(), repo.ambilLokasi()]);
+      return Promise.allSettled([repo.ambilDaftarPublik(), repo.ambilKategori(), repo.ambilLokasi()] as const);
     }
     void muat()
       .then(([daftar, daftarKategori, daftarLokasi]) => {
         if (!aktif) return;
-        setItems(daftar.map(keItem));
-        setKategori(daftarKategori);
-        setLokasi(daftarLokasi);
+        if (daftar.status === 'rejected') throw daftar.reason;
+        setItems(daftar.value);
+        if (daftarKategori.status === 'fulfilled') setKategoriMaster(daftarKategori.value);
+        if (daftarLokasi.status === 'fulfilled') setLokasiMaster(daftarLokasi.value);
       })
       .catch(() => { if (aktif) setGalatMuat('Daftar barang temuan belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.'); })
       .finally(() => { if (aktif) setMemuat(false); });
     return () => { aktif = false; };
   }, []);
 
-  // Penyaringan daftar (UC-12)
-  const visible = items
-    .filter(i => {
-      const matchQuery = i.name.toLowerCase().includes(query.trim().toLowerCase());
-      const matchCat = !filters.categories.length || filters.categories.includes(i.category);
-      const matchLoc = !filters.location || i.location === filters.location;
-      const matchStat = !filters.statuses.length || filters.statuses.includes(i.status);
-      const matchFrom = !filters.from || i.date >= filters.from;
-      const matchTo = !filters.to || i.date <= filters.to;
-      return matchQuery && matchCat && matchLoc && matchStat && matchFrom && matchTo;
-    })
-    .sort((a, b) => (newest ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
+  const kategori = [...new Set([...kategoriMaster, ...items.map(item => item.kategori)])].sort();
+  const lokasi = [...new Set([...lokasiMaster, ...items.map(item => item.lokasi)])].sort();
+  const visible = cariDaftarPublik(items, { ...filters, kataKunci: query }, newest ? 'terbaru' : 'terlama');
+  const activeChips = daftarKriteriaAktif(filters);
+  const rentangTerbalik = !!draft.tanggalDari && !!draft.tanggalSampai && draft.tanggalDari > draft.tanggalSampai;
 
-  function toggleDraft(field: 'categories' | 'statuses', value: string) {
+  function toggleKategori(value: string) {
     setDraft(old => ({
       ...old,
-      [field]: old[field].includes(value) ? old[field].filter(x => x !== value) : [...old[field], value],
+      kategori: old.kategori.includes(value) ? old.kategori.filter(x => x !== value) : [...old.kategori, value],
+    }));
+  }
+
+  function toggleStatus(value: StatusLaporan) {
+    setDraft(old => ({
+      ...old,
+      status: old.status.includes(value) ? old.status.filter(x => x !== value) : [...old.status, value],
     }));
   }
 
   function toggleTanggalCepat(hariMundur: number) {
     const { tanggalDari, tanggalSampai } = rentangTanggalCepat(hariMundur, tanggalHariIni());
-    const sudahDipilih = draft.from === tanggalDari && draft.to === tanggalSampai;
-    setDraft({ ...draft, from: sudahDipilih ? '' : tanggalDari, to: sudahDipilih ? '' : tanggalSampai });
+    const sudahDipilih = draft.tanggalDari === tanggalDari && draft.tanggalSampai === tanggalSampai;
+    setDraft({ ...draft, tanggalDari: sudahDipilih ? '' : tanggalDari, tanggalSampai: sudahDipilih ? '' : tanggalSampai });
   }
-
-  // Chip kriteria aktif
-  const activeChips: { label: string; onRemove: () => void }[] = [];
-  filters.categories.forEach(cat => {
-    activeChips.push({ label: cat, onRemove: () => setFilters(f => ({ ...f, categories: f.categories.filter(x => x !== cat) })) });
-  });
-  if (filters.location) {
-    activeChips.push({ label: filters.location, onRemove: () => setFilters(f => ({ ...f, location: '' })) });
-  }
-  if (filters.from || filters.to) {
-    const rentang = filters.from && filters.to ? `${formatDate(filters.from)} - ${formatDate(filters.to)}` : filters.from ? `Sejak ${formatDate(filters.from)}` : `Sampai ${formatDate(filters.to)}`;
-    activeChips.push({ label: rentang, onRemove: () => setFilters(f => ({ ...f, from: '', to: '' })) });
-  }
-  filters.statuses.forEach(st => {
-    activeChips.push({ label: st, onRemove: () => setFilters(f => ({ ...f, statuses: f.statuses.filter(x => x !== st) })) });
-  });
 
   return (
     <main className="view-phone temuan-page">
@@ -171,8 +128,8 @@ export default function BarangTemuan() {
           {/* Chip Kriteria Aktif (UC-12 Alternate 2) */}
           {activeChips.length > 0 && (
             <div className="chip-aktif" aria-label="Kriteria aktif">
-              {activeChips.map((c, i) => (
-                <button type="button" key={i} onClick={c.onRemove} aria-label={`Hapus ${c.label}`}>
+              {activeChips.map(c => (
+                <button type="button" key={`${c.jenis}-${c.nilai}`} onClick={() => setFilters(f => hapusKriteria(f, c))} aria-label={`Hapus ${c.label}`}>
                   {c.label} <span aria-hidden="true">×</span>
                 </button>
               ))}
@@ -211,7 +168,7 @@ export default function BarangTemuan() {
               type="button"
               onClick={() => {
                 setQuery('');
-                setFilters(emptyFilters);
+                setFilters(kriteriaKosong);
               }}
             >
               Atur Ulang Filter
@@ -221,20 +178,20 @@ export default function BarangTemuan() {
           <div className="temuan-list">
             {visible.map(item => (
               <article className="found-card" key={item.id}>
-                <img className="found-photo" src={item.image} alt={item.name} />
+                <img className="found-photo" src={item.fotoBarang} alt={item.namaBarang} />
                 <div className="found-body">
                   <div>
-                    <h2>{item.name}</h2>
-                    <p className="found-kategori">{item.category}</p>
-                    <strong>{item.location}</strong>
-                    <p>{formatDate(item.date)}</p>
+                    <h2>{item.namaBarang}</h2>
+                    <p className="found-kategori">{item.kategori}</p>
+                    <strong>{item.lokasi}</strong>
+                    <p>{formatDate(item.tanggalPenemuan)}</p>
                   </div>
                   <div className="found-actions">
-                    <LencanaStatus status={item.status} />
+                    <LencanaStatus status={item.statusLaporan} />
                     <Link
                       href={`/barang-temuan/${item.id}`}
-                      className={'tombol-detail' + (isTidakTersedia(item.status) ? ' garis' : '')}
-                      aria-label={`Detail ${item.name}`}
+                      className={'tombol-detail' + (isTidakTersedia(item.statusLaporan) ? ' garis' : '')}
+                      aria-label={`Detail ${item.namaBarang}`}
                     >
                       Detail
                     </Link>
@@ -290,9 +247,9 @@ export default function BarangTemuan() {
                     <button
                       type="button"
                       key={x}
-                      className={draft.categories.includes(x) ? 'chosen' : ''}
-                      aria-pressed={draft.categories.includes(x)}
-                      onClick={() => toggleDraft('categories', x)}
+                      className={draft.kategori.includes(x) ? 'chosen' : ''}
+                      aria-pressed={draft.kategori.includes(x)}
+                      onClick={() => toggleKategori(x)}
                     >
                       {x}
                     </button>
@@ -302,45 +259,32 @@ export default function BarangTemuan() {
 
               <div>
                 <h3>Lokasi</h3>
-                {/* Dropdown hanya untuk memilih; lokasi terpilih tampil sebagai chip di bawahnya */}
                 <select
-                  value=""
-                  onChange={e => setDraft({ ...draft, location: e.target.value })}
+                  value={draft.lokasi[0] ?? ''}
+                  onChange={e => setDraft({ ...draft, lokasi: e.target.value ? [e.target.value] : [] })}
                   aria-label="Pilih lokasi"
                 >
-                  <option value="">Pilih gedung / area</option>
+                  <option value="">Semua gedung / area</option>
                   {lokasi.map(x => (
                     <option key={x} value={x}>
                       {x}
                     </option>
                   ))}
                 </select>
-                <div className="pills">
-                  {lokasi.map(x => (
-                    <button
-                      type="button"
-                      key={x}
-                      className={draft.location === x ? 'chosen' : ''}
-                      aria-pressed={draft.location === x}
-                      onClick={() => setDraft({ ...draft, location: draft.location === x ? '' : x })}
-                    >
-                      {x}
-                      {draft.location === x && <span aria-hidden="true">×</span>}
-                    </button>
-                  ))}
-                </div>
               </div>
 
               <div>
                 <h3>Tanggal</h3>
                 <div className="date-row">
-                  {([['from', 'Dari'], ['to', 'Sampai']] as const).map(([field, label]) => (
+                  {([['tanggalDari', 'Dari'], ['tanggalSampai', 'Sampai']] as const).map(([field, label]) => (
                     <label className="input-tanggal" key={field}>
                       <span className={draft[field] ? 'terisi' : ''}>{draft[field] ? formatDate(draft[field]) : label}</span>
                       <img src="/uc12/kalender.svg" alt="" />
                       <input
                         type="date"
                         aria-label={`Tanggal ${label.toLowerCase()}`}
+                        aria-invalid={rentangTerbalik}
+                        aria-describedby={rentangTerbalik ? 'galat-rentang-tanggal' : undefined}
                         value={draft[field]}
                         onChange={e => setDraft({ ...draft, [field]: e.target.value })}
                         onClick={e => {
@@ -354,10 +298,11 @@ export default function BarangTemuan() {
                     </label>
                   ))}
                 </div>
+                {rentangTerbalik && <p id="galat-rentang-tanggal" className="text-xs text-red-700" role="alert">Tanggal Sampai harus sama atau setelah tanggal Dari.</p>}
                 <div className="pills">
                   {TANGGAL_CEPAT.map(([label, hariMundur]) => {
                     const { tanggalDari, tanggalSampai } = rentangTanggalCepat(hariMundur, tanggalHariIni());
-                    const dipilih = draft.from === tanggalDari && draft.to === tanggalSampai;
+                    const dipilih = draft.tanggalDari === tanggalDari && draft.tanggalSampai === tanggalSampai;
                     return (
                       <button
                         type="button"
@@ -376,13 +321,13 @@ export default function BarangTemuan() {
               <div>
                 <h3>Status</h3>
                 <div className="pills">
-                  {['Tersedia', 'Menunggu Penyerahan', 'Menunggu Verifikasi', 'Diklaim', 'Selesai'].map(x => (
+                  {STATUS_LAPORAN.map(x => (
                     <button
                       type="button"
                       key={x}
-                      className={draft.statuses.includes(x) ? 'chosen' : ''}
-                      aria-pressed={draft.statuses.includes(x)}
-                      onClick={() => toggleDraft('statuses', x)}
+                      className={draft.status.includes(x) ? 'chosen' : ''}
+                      aria-pressed={draft.status.includes(x)}
+                      onClick={() => toggleStatus(x)}
                     >
                       {x}
                     </button>
@@ -395,8 +340,8 @@ export default function BarangTemuan() {
               <button
                 type="button"
                 onClick={() => {
-                  setDraft(emptyFilters);
-                  setFilters(emptyFilters);
+                  setDraft(kriteriaKosong);
+                  setFilters(kriteriaKosong);
                   setFilterOpen(false);
                 }}
               >
@@ -404,6 +349,7 @@ export default function BarangTemuan() {
               </button>
               <button
                 type="button"
+                disabled={rentangTerbalik}
                 onClick={() => {
                   setFilters(draft);
                   setFilterOpen(false);

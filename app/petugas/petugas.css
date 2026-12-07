@@ -3,9 +3,9 @@
 .uc16 .file { @apply sr-only; }
 .uc16 .documentation-box:focus-within { @apply outline-2 outline-[#073a75]; }
 .uc16-galat { @apply m-0 rounded-lg bg-[#fef2f2] px-3 py-2.5 text-xs text-[#b91c1c]; }
-ul.uc16-galat { @apply pl-7; }
 .uc16-berhasil { @apply m-0 rounded-lg bg-[#dcfce7] px-3 py-2.5 text-xs font-semibold text-[#166534]; }
 .uc16-pilih { @apply h-10 rounded-lg border border-solid border-[#dde1e7] bg-white px-2.5 text-[13px]; }
+.uc16 .uc16-pilih[aria-invalid="true"], .uc16 .documentation-box[data-invalid="true"] { @apply border-red-600 bg-red-50; }
 .uc16-pratinjau { @apply m-0 flex flex-col gap-1.5 overflow-hidden rounded-xl border border-solid border-[#dde1e7] bg-white p-2; }
 .uc16-pratinjau img, .uc16-pratinjau object { @apply block max-h-64 w-full rounded-lg bg-[#f3f4f6] object-contain; }
 .uc16-pratinjau object { @apply h-64; }

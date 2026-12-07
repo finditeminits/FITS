@@ -5,6 +5,12 @@
 
 begin;
 
+-- Laporan kehilangan pemilik menjadi Selesai setelah barangnya diserahkan (lihat selesaikan_serah_terima_uc16).
+-- Daftar status harus sama dengan uc10_02_perpanjang.sql.
+alter table public.laporan_kehilangan drop constraint if exists laporan_kehilangan_status_laporan_check;
+alter table public.laporan_kehilangan add constraint laporan_kehilangan_status_laporan_check
+  check (status_laporan in ('Aktif', 'Batal', 'Kadaluarsa', 'Selesai'));
+
 -- Dokumentasi serah terima. Satu klaim hanya punya satu serah terima.
 do $$
 begin
@@ -89,7 +95,12 @@ begin
       left join public.pos_drop_off pos on pos.id = t.id_pos_drop_off
       where t.status_laporan::text = 'Diklaim'), '[]'::jsonb),
     'jumlah_tersedia', (select count(*) from public.laporan_temuan where status_laporan::text = 'Tersedia'),
-    'jumlah_terverifikasi', (select count(*) from public.klaim where status = 'Terverifikasi' and id_pengaju is not null));
+    -- Sapaan di Halaman Petugas memakai nama dari profil.
+    'nama_petugas', (select coalesce(nullif(trim(p.nama), ''), 'Petugas') from public.profil p where p.id = (select auth.uid())),
+    -- Klaim tetap Terverifikasi setelah serah terima, jadi yang dihitung hanya barang yang masih menunggu serah terima.
+    'jumlah_terverifikasi', (select count(*) from public.klaim k
+      join public.laporan_temuan t on t.id = k.id_laporan
+      where k.status = 'Terverifikasi' and k.id_pengaju is not null and t.status_laporan::text = 'Diklaim'));
 end;
 $$;
 
@@ -103,6 +114,8 @@ as $$
 declare
   v_petugas uuid := (select auth.uid());
   v_data record;
+  v_tipe_berkas text;
+  v_ukuran_berkas text;
 begin
   if not public.is_petugas() then
     raise exception 'Halaman ini khusus untuk Petugas';
@@ -117,6 +130,15 @@ begin
   if not found then
     raise exception 'Klaim tidak ditemukan';
   end if;
+  if v_data.id_pengaju = v_petugas then
+    raise exception 'Petugas tidak dapat menyerahkan barang dari klaimnya sendiri';
+  end if;
+  if v_data.status_laporan = 'Selesai' and exists (
+    select 1 from public.serah_terima
+    where id_klaim = p_id_klaim and id_petugas = v_petugas and jenis_dokumentasi = p_jenis and berkas = p_berkas
+  ) then
+    return v_data.nomor_laporan;
+  end if;
   if v_data.status <> 'Terverifikasi' or v_data.status_laporan <> 'Diklaim' then
     raise exception 'Pembaruan status hanya untuk laporan Diklaim dengan klaim yang sudah terverifikasi';
   end if;
@@ -125,10 +147,22 @@ begin
     raise exception 'Pilih jenis dokumentasi';
   end if;
   if nullif(trim(coalesce(p_berkas, '')), '') is null
-     or split_part(p_berkas, '/', 1) <> v_petugas::text
-     or not exists (select 1 from storage.objects o
-                    where o.bucket_id = 'dokumentasi-serah-terima' and o.name = p_berkas) then
+     or split_part(p_berkas, '/', 1) <> v_petugas::text then
     raise exception 'Dokumentasi Serah Terima wajib diunggah';
+  end if;
+  select o.metadata ->> 'mimetype', o.metadata ->> 'size' into v_tipe_berkas, v_ukuran_berkas
+    from storage.objects o
+    where o.bucket_id = 'dokumentasi-serah-terima' and o.name = p_berkas
+    for update;
+  if not found then
+    raise exception 'Dokumentasi Serah Terima wajib diunggah';
+  end if;
+  if (case when v_ukuran_berkas ~ '^[0-9]{1,7}$' then v_ukuran_berkas::integer not between 1 and 5242880 else true end)
+     or coalesce(v_tipe_berkas, '') not in ('image/jpeg', 'image/png', 'image/webp', 'application/pdf') then
+    raise exception 'Dokumentasi harus JPG, PNG, WebP, atau PDF, maksimal 5 MB';
+  end if;
+  if p_jenis = 'Foto Penyerahan' and v_tipe_berkas = 'application/pdf' then
+    raise exception 'Foto penyerahan harus berupa gambar JPG, PNG, atau WebP';
   end if;
 
   insert into public.serah_terima (id_klaim, id_petugas, jenis_dokumentasi, berkas)
@@ -136,6 +170,17 @@ begin
   update public.laporan_temuan set status_laporan = 'Selesai' where id = v_data.id_laporan;
   insert into public.riwayat_status_laporan (jenis_laporan, id_laporan, status, keterangan, id_pengubah)
     values ('Temuan', v_data.id_laporan, 'Selesai', 'Barang diserahkan', v_petugas);
+  -- Laporan kehilangan milik pengklaim yang tertaut ke barang ini ikut ditutup, supaya tidak lagi
+  -- mendapat pengingat kadaluarsa (UC-09) atau berubah menjadi Kadaluarsa (UC-10).
+  with ditutup as (
+    update public.laporan_kehilangan lk set status_laporan = 'Selesai'
+      where lk.id_pembuat = v_data.id_pengaju and lk.status_laporan = 'Aktif'
+        and exists (select 1 from public.kecocokan_laporan kc
+                    where kc.id_laporan_kehilangan = lk.id and kc.id_laporan_temuan = v_data.id_laporan)
+      returning lk.id
+  )
+  insert into public.riwayat_status_laporan (jenis_laporan, id_laporan, status, keterangan, id_pengubah)
+    select 'Kehilangan', id, 'Selesai', 'Barang sudah kembali kepada pemilik', v_petugas from ditutup;
   if v_data.id_pembuat is not null then
     perform public.buat_notifikasi(v_data.id_pembuat, 'Perubahan Status',
       'Barang temuanmu "' || v_data.barang_nama || '" sudah diserahkan kepada pemiliknya.',
@@ -150,7 +195,29 @@ begin
 end;
 $$;
 
+-- Riwayat Status Laporan Temuan untuk Halaman Petugas-Pembaruan Berhasil. Fungsi riwayat UC-08 hanya untuk pembuat laporan.
+create or replace function public.ambil_riwayat_temuan_uc16(p_id_laporan uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_petugas() then
+    raise exception 'Halaman ini khusus untuk Petugas';
+  end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('status', r.status, 'keterangan', r.keterangan, 'waktu', r.created_at)
+                     order by r.created_at, r.id)
+    from public.riwayat_status_laporan r
+    where r.jenis_laporan = 'Temuan' and r.id_laporan = p_id_laporan), '[]'::jsonb);
+end;
+$$;
+
 revoke all on function public.ambil_pekerjaan_uc16() from public, anon;
+revoke all on function public.ambil_riwayat_temuan_uc16(uuid) from public, anon;
+grant execute on function public.ambil_riwayat_temuan_uc16(uuid) to authenticated;
 grant execute on function public.ambil_pekerjaan_uc16() to authenticated;
 revoke all on function public.selesaikan_serah_terima_uc16(uuid, text, text) from public, anon;
 grant execute on function public.selesaikan_serah_terima_uc16(uuid, text, text) to authenticated;

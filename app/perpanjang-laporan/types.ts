@@ -7,7 +7,7 @@ export type LaporanPerpanjangan = {
   barang_nama: string;
   status_laporan: string;
   tanggal_kadaluarsa: string;   // YYYY-MM-DD
-  sisa_hari: number;
+  sisa_hari: number | null;
 };
 
 export type PilihanDurasi = { hari: number; tanggalBaru: string };

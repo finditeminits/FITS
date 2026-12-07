@@ -56,16 +56,19 @@ describe('daftar publik', () => {
     }]);
   });
 
+  test('Beranda membatasi hasil terbaru berstatus Tersedia sebelum mengambil foto', async () => {
+    const hasil = await buatRepo().ambilTemuanTerbaru(3);
+    expect(hasil.map(item => item.id)).toEqual([ID_LAPORAN]);
+    const { kueri } = riwayat[0];
+    expect(kueri.get('status_laporan')).toBe('eq.Tersedia');
+    expect(kueri.get('order')).toBe('created_at.desc,id.asc');
+    expect(kueri.get('limit')).toBe('3');
+    expect(kueri.get('select')).not.toMatch(/barang_merek|barang_tipe/);
+  });
+
   test('kegagalan database diteruskan sebagai galat', async () => {
     rute['GET /rest/v1/v_laporan_publik'] = () => ({ status: 500, isi: { message: 'database mati' } });
     await expect(buatRepo().ambilDaftarPublik()).rejects.toThrow('database mati');
-  });
-
-  test('temuan terbaru diurutkan dari waktu laporan dibuat dan dibatasi jumlahnya', async () => {
-    const hasil = await buatRepo().ambilTemuanTerbaru(3);
-    expect(hasil.map(x => x.id)).toEqual([ID_LAPORAN]);
-    expect(riwayat[0].kueri.get('order')).toBe('created_at.desc');
-    expect(riwayat[0].kueri.get('limit')).toBe('3');
   });
 
   test('kategori dan lokasi diambil dari tabel master', async () => {

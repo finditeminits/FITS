@@ -28,7 +28,7 @@ async function kirim(pekerjaan, kunci) {
   await respons.body?.cancel();
   if (respons.ok) return 'Terkirim';
   if (respons.status === 404 || respons.status === 410) return 'Langganan habis';
-  if ((respons.status === 429 || respons.status >= 500) && pekerjaan.percobaan < 3) return null;
+  if (respons.status === 429 || respons.status >= 500) return 'Coba lagi';
   return 'Gagal';
 }
 
@@ -44,13 +44,12 @@ Deno.serve(async (request) => {
   const { data: antrean, error } = await admin.rpc('ambil_antrean_push_uc09');
   if (error) return new Response(null, { status: 503 });
   const hasil = await Promise.all(antrean.map(async (pekerjaan) => {
-    const status = await kirim(pekerjaan, kunci).catch(() => pekerjaan.percobaan < 3 ? null : 'Gagal');
-    if (status === null) return true;
+    const status = await kirim(pekerjaan, kunci).catch(() => 'Coba lagi');
     const { error } = await admin.rpc('selesaikan_push_uc09', {
       p_notifikasi: pekerjaan.id_notifikasi,
       p_perangkat: pekerjaan.id_perangkat,
       p_percobaan: pekerjaan.percobaan,
-      p_hasil: status,
+      p_hasil: status === 'Coba lagi' && pekerjaan.percobaan >= 3 ? 'Gagal' : status,
     });
     return !error;
   }));

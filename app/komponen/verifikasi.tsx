@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { MAKS_BUKTI, periksaBerkasBukti } from '../../lib/fits/klaim';
+import { MAKS_BUKTI, periksaBerkasBukti, periksaKelengkapan } from '../../lib/fits/klaim';
 import type { LampiranBukti } from '../../lib/fits/repositori';
 import { JENIS_BUKTI, type JenisBukti, type PertanyaanPublik } from '../../lib/fits/tipe';
 
@@ -91,12 +91,15 @@ export function FormVerifikasi({ barang, pertanyaan, onKirim }: Props) {
   async function kirimJawaban() {
     if (sedangKirim) return;
     // UC-14 Alternate 3: Isian yang kosong ditolak dan ditandai
-    const belumDiisi = new Set(pertanyaan.filter(p => !jawaban[p.id]?.trim()).map(p => p.id));
-    setKosong(belumDiisi);
-    if (belumDiisi.size > 0) return;
+    const belumDiisi = periksaKelengkapan(pertanyaan, jawaban);
+    setKosong(new Set(belumDiisi));
+    setGalatKirim('');
+    if (belumDiisi.length > 0) {
+      document.getElementById(`jawaban-${belumDiisi[0]}`)?.focus();
+      return;
+    }
 
     setSedangKirim(true);
-    setGalatKirim('');
     try {
       await onKirim(jawaban, daftarBukti.map(({ jenis, namaBerkas, tipeBerkas, berkas }) => ({ jenis, namaBerkas, tipeBerkas, berkas })));
     } catch (e) {
@@ -135,6 +138,7 @@ export function FormVerifikasi({ barang, pertanyaan, onKirim }: Props) {
                 id={`jawaban-${p.id}`}
                 type="text"
                 value={jawaban[p.id] ?? ''}
+                disabled={sedangKirim}
                 onChange={e => ubahJawaban(p.id, e.target.value)}
                 aria-invalid={kosong.has(p.id) || undefined}
                 aria-describedby={kosong.has(p.id) ? `galat-${p.id}` : undefined}
@@ -161,6 +165,7 @@ export function FormVerifikasi({ barang, pertanyaan, onKirim }: Props) {
                 {JENIS_BUKTI.map(jenis => (
                   <button
                     type="button"
+                    disabled={sedangKirim}
                     key={jenis}
                     className={jenisDipilih === jenis ? 'dipilih' : ''}
                     aria-pressed={jenisDipilih === jenis}
@@ -170,7 +175,7 @@ export function FormVerifikasi({ barang, pertanyaan, onKirim }: Props) {
                   </button>
                 ))}
               </div>
-              <button type="button" className="unggah-bukti" onClick={() => inputBuktiRef.current?.click()}>
+              <button type="button" className="unggah-bukti" disabled={sedangKirim} onClick={() => inputBuktiRef.current?.click()}>
                 <IkonGaleri />
                 Unggah Bukti
               </button>
@@ -190,7 +195,7 @@ export function FormVerifikasi({ barang, pertanyaan, onKirim }: Props) {
                         <strong>{bukti.namaBerkas}</strong>
                         <div>
                           <span>{bukti.jenis}{bukti.tipeBerkas === 'application/pdf' ? ' (PDF)' : ''}</span>
-                          <button type="button" className="bukti-aksi-hapus" aria-label={`Hapus ${bukti.namaBerkas}`} onClick={() => hapusBukti(bukti.idLokal)}>Hapus</button>
+                          <button type="button" className="bukti-aksi-hapus" disabled={sedangKirim} aria-label={`Hapus ${bukti.namaBerkas}`} onClick={() => hapusBukti(bukti.idLokal)}>Hapus</button>
                         </div>
                       </div>
                     </li>
@@ -199,7 +204,7 @@ export function FormVerifikasi({ barang, pertanyaan, onKirim }: Props) {
               )}
               {daftarBukti.length > 0 && <span className="bukti-sukses-pesan" role="status">{daftarBukti.length} bukti pendukung siap dikirim.</span>}
               {daftarBukti.length < MAKS_BUKTI ? (
-                <button type="button" className="upload-bukti-btn" onClick={bukaPilihanBukti}>
+                <button type="button" className="upload-bukti-btn" disabled={sedangKirim} onClick={bukaPilihanBukti}>
                   <IkonGaleri />
                   {daftarBukti.length ? 'Tambah Bukti Lain' : 'Tambahkan Bukti Pendukung'}
                 </button>
@@ -212,6 +217,7 @@ export function FormVerifikasi({ barang, pertanyaan, onKirim }: Props) {
           <input
             ref={inputBuktiRef}
             type="file"
+            disabled={sedangKirim}
             className="file"
             accept="image/*,application/pdf"
             onChange={e => {

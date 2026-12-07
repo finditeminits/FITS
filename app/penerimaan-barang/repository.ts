@@ -4,6 +4,9 @@
 import { supabase } from '../supabase';
 import type { DataPenerimaan, PenyerahanMenunggu, PertanyaanPenemu, PertanyaanValidasi } from './types';
 
+// Pemeriksaan tatap muka bisa lebih dari 5 menit; tautan Foto Barang harus tetap bisa dibuka sampai selesai.
+const MASA_TAUTAN_DETIK = 60 * 60;
+
 // Halaman Petugas: daftar Laporan Temuan berstatus Menunggu Penyerahan.
 export async function ambilMenungguPenyerahan(): Promise<PenyerahanMenunggu[]> {
   if (!supabase) return [];
@@ -22,7 +25,7 @@ export async function ambilPenerimaan(id: string): Promise<DataPenerimaan | null
   // Foto Barang ada di bucket privat; Petugas membukanya lewat tautan sementara.
   if (!laporan.foto_barang) return { ...laporan, url_foto: null };
   if (/^(\/|https?:\/\/)/i.test(laporan.foto_barang)) return { ...laporan, url_foto: laporan.foto_barang };
-  const { data: tautan } = await supabase.storage.from('foto-temuan').createSignedUrl(laporan.foto_barang, 300);
+  const { data: tautan } = await supabase.storage.from('foto-temuan').createSignedUrl(laporan.foto_barang, MASA_TAUTAN_DETIK);
   return { ...laporan, url_foto: tautan?.signedUrl ?? null };
 }
 
@@ -56,9 +59,10 @@ export function adaMenungguGanti(pertanyaan: PertanyaanValidasi[]): boolean {
   return pertanyaan.some((p) => p.status === 'Diganti');
 }
 
-// Pertanyaan yang masih menunggu diganti penemu menahan tombol Terima Barang.
-export function bisaDiterima(laporan: DataPenerimaan): boolean {
+export function bisaDiterima(laporan: DataPenerimaan, sekarang = new Date()): boolean {
   return laporan.status_laporan === 'Menunggu Penyerahan'
+    && !!laporan.id_pos_drop_off
+    && !lewatBatas(laporan.batas_penyerahan, sekarang)
     && laporan.pertanyaan.length === 2
     && laporan.pertanyaan.every((p) => p.status === 'Draf');
 }
@@ -70,7 +74,8 @@ export async function terimaBarang(id: string, catatanIsi: string): Promise<{ no
   if (galat) return { galat };
   const { data, error } = await supabase.rpc('terima_barang_uc11', { p_id: id, p_catatan_isi: catatanIsi.trim() });
   if (error) return { galat: error.message };
-  return { nomor: String(data) };
+  if (typeof data !== 'string' || !data) return { galat: 'Hasil penerimaan belum bisa dipastikan. Periksa status laporan.' };
+  return { nomor: data };
 }
 
 // Penemu: pertanyaan laporannya sendiri yang diminta Petugas untuk diganti.
@@ -88,6 +93,11 @@ export async function gantiPertanyaan(idPertanyaan: string, teks: string, jawaba
   if (!teks.trim() || !jawaban.trim()) return 'Isi pertanyaan dan jawabannya.';
   const { error } = await supabase.rpc('ganti_pertanyaan_uc11', { p_id_pertanyaan: idPertanyaan, p_teks: teks.trim(), p_jawaban: jawaban.trim() });
   return error ? error.message : null;
+}
+
+// F-6: batas penyerahan 24 jam sejak laporan dibuat (UC-07). Lewat batas, laporan akan dibatalkan otomatis.
+export function lewatBatas(batas: string | null, sekarang: Date = new Date()): boolean {
+  return !!batas && new Date(batas).getTime() <= sekarang.getTime();
 }
 
 export function waktuWIB(nilai: string): string {

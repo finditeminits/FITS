@@ -3,10 +3,11 @@ export type Galat = Record<string, string>;
 
 const kosong = (nilai: string) => !nilai.trim();
 
-// UC-05 alt: nama barang dan deskripsi wajib.
-export function validasiDataHilang(data: { barang: string; deskripsi: string }): Galat {
+// UC-05 alt: nama barang, kategori, dan deskripsi wajib.
+export function validasiDataHilang(data: { barang: string; kategori: string; deskripsi: string }): Galat {
   const galat: Galat = {};
   if (kosong(data.barang)) galat.barang = 'Isi nama barang terlebih dahulu.';
+  if (kosong(data.kategori)) galat.kategori = 'Pilih kategori barang.';
   if (kosong(data.deskripsi)) galat.deskripsi = 'Isi deskripsi barang terlebih dahulu.';
   return galat;
 }

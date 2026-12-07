@@ -19,6 +19,12 @@ export async function ambilNotifikasi(): Promise<HasilNotifikasi> {
   return { status: 'ok', daftar: (data ?? []) as Notifikasi[] };
 }
 
+export async function ambilNotifikasiUntukDibuka(id: string): Promise<Notifikasi | null> {
+  if (!supabase || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) return null;
+  const { data, error } = await supabase.from('notifikasi').select(KOLOM).eq('id', id).maybeSingle();
+  return error ? null : data as Notifikasi | null;
+}
+
 export function hitungBelumDibaca(daftar: Notifikasi[]): number {
   return daftar.filter((n) => !n.sudah_dibaca).length;
 }

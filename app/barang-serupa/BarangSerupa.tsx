@@ -7,26 +7,23 @@ import { TombolGerak } from '../komponen/gerak';
 import { supabase } from '../supabase';
 import { sumberFotoSerupa } from './foto';
 
-type Hasil = { id: string; barang_kategori: string; lokasi: string; tanggal: string | null; foto_barang?: string | null };
+type Hasil = { id: string; barang_kategori: string; lokasi: string; tanggal: string | null; foto_potongan?: string | null };
+export type KeputusanBarangSerupa = { jenis: 'lanjutkan-pelaporan' } | { jenis: 'barang-sama'; idLaporan: string };
 
-// UC-06: foto ditampilkan terpotong (diperbesar) agar hanya sebagian barang terlihat.
+// UC-06: hanya potongan Foto Barang yang dibaca (dibuat saat laporan disimpan), jadi foto utuh tidak bisa dibuka.
 function FotoTerpotong({ asal, foto }: { asal: 'uc05' | 'uc07'; foto?: string | null }) {
-  const sumber = sumberFotoSerupa(asal, foto);
-  const [url, setUrl] = useState<string | null>(sumber?.jenis === 'langsung' ? sumber.url : null);
-  const kunci = sumber ? JSON.stringify(sumber) : '';
+  const [url, setUrl] = useState<string | null>(null);
 
   useEffect(() => {
     let aktif = true;
-    const s = kunci ? JSON.parse(kunci) as NonNullable<typeof sumber> : null;
-    if (!s) { setUrl(null); return; }
-    if (s.jenis === 'langsung') { setUrl(s.url); return; }
+    const sumber = sumberFotoSerupa(asal, foto);
     setUrl(null);
-    if (!supabase) return;
-    supabase.storage.from(s.bucket).createSignedUrl(s.path, 600)
+    if (!sumber || !supabase) return;
+    supabase.storage.from(sumber.bucket).createSignedUrl(sumber.path, 600)
       .then(({ data, error }) => { if (aktif) setUrl(!error && data?.signedUrl ? data.signedUrl : null); })
       .catch(() => { if (aktif) setUrl(null); });
     return () => { aktif = false; };
-  }, [kunci]);
+  }, [asal, foto]);
 
   return url
     ? <div className="similar-photo similar-photo-crop"><img src={url} alt="Foto sebagian barang" onError={() => setUrl(null)} /></div>
@@ -35,7 +32,7 @@ function FotoTerpotong({ asal, foto }: { asal: 'uc05' | 'uc07'; foto?: string | 
 
 export default function BarangSerupa({ nama, kategori, lokasi, asal, onLanjut, sibuk = false }: {
   nama: string; kategori: string; lokasi: string[]; asal: 'uc05' | 'uc07';
-  onLanjut?: (idCocok?: string) => void;
+  onLanjut?: (keputusan: KeputusanBarangSerupa) => void;
   sibuk?: boolean;
 }) {
   const pathname = usePathname();
@@ -53,8 +50,9 @@ export default function BarangSerupa({ nama, kategori, lokasi, asal, onLanjut, s
     setDipilih(undefined);
     async function cari() {
       if (!supabase) { setStatus('gagal'); return; }
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user }, error: galatAkun } = await supabase.auth.getUser();
       if (!aktif) return;
+      if (galatAkun?.name === 'AuthRetryableFetchError') { setStatus('gagal'); return; }
       if (!user) { setStatus('masuk'); return; }
       const { data, error } = await supabase.rpc('cari_laporan_serupa', {
         p_asal: asal, p_nama: nama, p_kategori: kategori, p_lokasi: JSON.parse(lokasiKey),
@@ -64,7 +62,7 @@ export default function BarangSerupa({ nama, kategori, lokasi, asal, onLanjut, s
       setHasil(data ?? []);
       setStatus('selesai');
     }
-    void cari();
+    void cari().catch(() => { if (aktif) setStatus('gagal'); });
     return () => { aktif = false; };
   }, [nama, kategori, lokasiKey, asal, percobaan]);
 
@@ -83,7 +81,7 @@ export default function BarangSerupa({ nama, kategori, lokasi, asal, onLanjut, s
     </div>}
     {status === 'gagal' && <div className="similar-state similar-error" role="status">
       <strong>Pencarian belum berhasil</strong>
-      {onLanjut && supabase && <p>Kamu tetap bisa menyimpan laporanmu.</p>}
+      {onLanjut && supabase && <p>Coba periksa lagi sebelum menyimpan laporan.</p>}
       <button className="similar-link" type="button" disabled={sibuk} onClick={() => setPercobaan(n => n + 1)}>Coba lagi</button>
     </div>}
     {status === 'selesai' && (hasil.length
@@ -94,20 +92,21 @@ export default function BarangSerupa({ nama, kategori, lokasi, asal, onLanjut, s
         {onLanjut && <p>Kamu bisa lanjut menyimpan laporanmu.</p>}
       </div>)}
     {hasil.map(item => <article className={`similar-card ${dipilih === item.id ? 'similar-selected' : ''}`} key={item.id}>
-      <FotoTerpotong asal={asal} foto={item.foto_barang} />
+      <FotoTerpotong asal={asal} foto={item.foto_potongan} />
       <div className="similar-info"><strong>{item.barang_kategori}</strong>
         <p>{asal === 'uc07' ? 'Lokasi kehilangan' : 'Lokasi penemuan'}: {item.lokasi}</p>
         <p>{asal === 'uc07' ? 'Tanggal kehilangan' : 'Tanggal penemuan'}: {item.tanggal
           ? new Date(item.tanggal + 'T00:00:00Z').toLocaleDateString('id-ID', { dateStyle: 'long', timeZone: 'UTC' })
           : 'Belum diketahui'}</p>
-        {onLanjut && <button type="button" className="similar-link mt-2" aria-pressed={dipilih === item.id} disabled={sibuk}
-          onClick={() => setDipilih(dipilih === item.id ? undefined : item.id)}>
-          {dipilih === item.id ? 'Dipilih · Batalkan pilihan' : 'Ini barang yang sama'}
+        {onLanjut && <button type="button" className="similar-link mt-2" disabled={sibuk}
+          onClick={() => { setDipilih(item.id); onLanjut({ jenis: 'barang-sama', idLaporan: item.id }); }}>
+          {dipilih === item.id && sibuk ? 'Menyimpan…' : 'Ini Barang yang Sama'}
         </button>}
       </div>
     </article>)}
-    {onLanjut && <TombolGerak className="similar-continue" type="button" disabled={!supabase || status === 'mencari' || status === 'masuk' || sibuk} onClick={() => onLanjut(dipilih)}>
-      {sibuk ? 'Menyimpan…' : dipilih ? (asal === 'uc05' ? 'Simpan dan buka pengajuan klaim' : 'Simpan dan beri tahu pemilik') : 'Lanjutkan Pelaporan'}
+    {onLanjut && <TombolGerak className="similar-continue" type="button" disabled={status !== 'selesai' || sibuk}
+      onClick={() => { setDipilih(undefined); onLanjut({ jenis: 'lanjutkan-pelaporan' }); }}>
+      {sibuk && !dipilih ? 'Menyimpan…' : 'Lanjutkan Pelaporan'}
     </TombolGerak>}
   </div>;
 }
