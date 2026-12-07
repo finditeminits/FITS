@@ -58,7 +58,7 @@ export function isKadaluarsa(laporan: { jenis: JenisLaporan; status_laporan: str
 }
 
 export function tanggal(nilai: string | null | undefined): string {
-  if (!nilai) return '—';
+  if (!nilai) return '-';
   const d = new Date(nilai.length === 10 ? `${nilai}T00:00:00Z` : nilai);
   return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: nilai.length === 10 ? 'UTC' : 'Asia/Jakarta' });
 }

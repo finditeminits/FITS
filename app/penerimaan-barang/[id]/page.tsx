@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import { KepalaHalaman } from '../../komponen/umum';
 import { cekPetugas } from '../../verifikasi-klaim/repository';
 import type { AksesPetugas } from '../../verifikasi-klaim/types';
 import { ambilPenerimaan, gantiPos, tolakPenerimaan as tolakPenerimaanRepo, waktuWIB } from '../repository';
@@ -59,7 +60,7 @@ export default function PenerimaanBarang() {
   const posBerbeda = !!laporan && !!pos && pos !== laporan.id_pos_drop_off;
 
   return <main className="view-phone uc11">
-    <header className="view-header"><Link href="/petugas" aria-label="Kembali ke Halaman Petugas"><img src="/uc16/6dca7.svg" alt="" /></Link><h1>Penerimaan Barang</h1></header>
+    <KepalaHalaman judul="Penerimaan Barang" labelKembali="Kembali ke Halaman Petugas" kembali="/petugas" />
     <section className="view-content">
       {akses === null && <p className="uc11-info">Memeriksa akses...</p>}
       {akses === 'tanpa-konfigurasi' && <p className="uc11-info">Konfigurasi Supabase belum tersedia.</p>}

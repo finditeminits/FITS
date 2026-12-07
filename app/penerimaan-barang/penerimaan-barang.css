@@ -16,7 +16,7 @@
 .uc11-pilih { @apply h-10 rounded-lg border border-solid border-[#dde1e7] bg-white px-2.5 text-[13px] font-normal; }
 .uc11 textarea, .uc11 input:not([type]) { @apply !rounded-lg !border !border-solid !border-[#dde1e7] !px-2.5 !py-2 !text-[13px] font-normal; }
 .uc11 input:not([type]) { @apply !h-10; }
-.uc11-pertanyaan { @apply flex flex-col gap-1 border-t border-solid border-[#eef0f3] pt-2.5 text-xs; }
+.uc11-pertanyaan { @apply flex flex-col gap-1 border-0 border-t border-solid border-[#eef0f3] pt-2.5 text-xs; }
 .uc11-pertanyaan .rahasia { @apply text-[#073a75]; }
 .uc11-lencana { @apply w-fit rounded-full px-2 py-0.5 text-[10px] font-bold; }
 .uc11-lencana.draf { @apply bg-[#edf3fa] text-[#073a75]; }

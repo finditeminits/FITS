@@ -76,8 +76,8 @@ export default function HalamanNotifikasi() {
               <span>{n.pesan}</span>
               <small>{waktuPendek(n.created_at)}</small>
             </span>
-            <span className="grid justify-items-center gap-1">
-              {!n.sudah_dibaca && <img className="h-3 w-3" src="/uc09/notif-belum-dibaca.svg" alt="Belum dibaca" />}
+            <span className="relative flex w-3.5 shrink-0 items-center self-stretch">
+              {!n.sudah_dibaca && <img className="absolute top-0 left-px h-3 w-3" src="/uc09/notif-belum-dibaca.svg" alt="Belum dibaca" />}
               <img className="h-3.5 w-3.5" src="/uc09/notif-chevron.svg" alt="" />
             </span>
           </button>;

@@ -20,7 +20,7 @@ type Laporan = {
 };
 
 function tanggalLabel(tanggal: string | null) {
-  if (!tanggal) return '—';
+  if (!tanggal) return '-';
   const date = new Date(tanggal.length === 10 ? `${tanggal}T00:00:00Z` : tanggal);
   return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
@@ -97,8 +97,8 @@ export default function LaporanSaya() {
       </article>)}
     </section> : <section className="view-content report-detail">
       <article className="detail-card"><div className="report-top">{fotoBarang(selected)}<div><h2>{selected.barang_nama}</h2><p>{selected.jenis} • {selected.barang_kategori}</p><span className={'badge ' + badge(selected.status_laporan)}>{selected.status_laporan}</span></div></div></article>
-      <article className="detail-card info-card"><div><span>Nomor laporan</span><strong className="report-id">{selected.nomor_laporan}</strong></div><div className="info-row"><div><span>Kategori</span><strong>{selected.barang_kategori}</strong></div><div><span>Tanggal {selected.jenis === 'Kehilangan' ? 'kehilangan' : 'penemuan'}</span><strong>{tanggalLabel(selected.tanggal)}</strong></div></div><div><span>{selected.jenis === 'Kehilangan' ? 'Rute kehilangan' : 'Lokasi penemuan'}</span><strong>{selected.lokasi || '—'}</strong></div><div><span>Deskripsi</span><strong>{selected.deskripsi || '—'}</strong></div></article>
-      <article className="detail-card history-card"><h2>Riwayat Status</h2><div className="history-item"><img src="/uc08/92b85.svg" alt="" /><div><strong>Laporan Dibuat</strong><p>{tanggalLabel(selected.created_at)} — Pengguna</p></div></div></article>
+      <article className="detail-card info-card"><div><span>Nomor laporan</span><strong className="report-id">{selected.nomor_laporan}</strong></div><div className="info-row"><div><span>Kategori</span><strong>{selected.barang_kategori}</strong></div><div><span>Tanggal {selected.jenis === 'Kehilangan' ? 'kehilangan' : 'penemuan'}</span><strong>{tanggalLabel(selected.tanggal)}</strong></div></div><div><span>{selected.jenis === 'Kehilangan' ? 'Rute kehilangan' : 'Lokasi penemuan'}</span><strong>{selected.lokasi || '-'}</strong></div><div><span>Deskripsi</span><strong>{selected.deskripsi || '-'}</strong></div></article>
+      <article className="detail-card history-card"><h2>Riwayat Status</h2><div className="history-item"><img src="/uc08/92b85.svg" alt="" /><div><strong>Laporan Dibuat</strong><p>{tanggalLabel(selected.created_at)} - Pengguna</p></div></div></article>
     </section>}
 
     <nav className="view-nav" aria-label="Navigasi utama">{nav.map(([icon, label, href]) => <Link key={label} href={href} className={label === 'Laporan' ? 'active' : ''} aria-current={label === 'Laporan' ? 'page' : undefined}><img src={'/uc08/' + icon} alt="" /><span>{label}</span></Link>)}</nav>

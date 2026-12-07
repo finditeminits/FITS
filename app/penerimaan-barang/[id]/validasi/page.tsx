@@ -4,6 +4,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import { KepalaHalaman } from '../../../komponen/umum';
 import { cekPetugas } from '../../../verifikasi-klaim/repository';
 import type { AksesPetugas } from '../../../verifikasi-klaim/types';
 import { adaMenungguGanti, ambilPenerimaan, bisaDiterima, mintaGantiPertanyaan, periksaCatatanIsi, terimaBarang } from '../../repository';
@@ -70,7 +71,7 @@ export default function ValidasiPertanyaan() {
   }, [menungguGanti, id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <main className="view-phone uc11">
-    <header className="view-header"><Link href={`/penerimaan-barang/${id}`} aria-label="Kembali ke Penerimaan Barang"><img src="/uc16/6dca7.svg" alt="" /></Link><h1>Validasi Pertanyaan</h1></header>
+    <KepalaHalaman judul="Validasi Pertanyaan" labelKembali="Kembali ke Penerimaan Barang" kembali={`/penerimaan-barang/${id}`} />
     <section className="view-content">
       {akses === null && <p className="uc11-info">Memeriksa akses...</p>}
       {akses === 'tanpa-konfigurasi' && <p className="uc11-info">Konfigurasi Supabase belum tersedia.</p>}
@@ -83,7 +84,7 @@ export default function ValidasiPertanyaan() {
         <article className="uc11-kartu">
           <h2>{laporan.barang_nama}</h2>
           <div className="uc11-baris"><span>Nomor laporan</span><strong>{laporan.nomor_laporan}</strong></div>
-          <div className="uc11-baris"><span>Pos Drop-off</span><strong>{laporan.pos_drop_off ?? '—'}</strong></div>
+          <div className="uc11-baris"><span>Pos Drop-off</span><strong>{laporan.pos_drop_off ?? '-'}</strong></div>
         </article>
 
         <article className="uc11-kartu">

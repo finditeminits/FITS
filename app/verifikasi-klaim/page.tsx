@@ -5,6 +5,9 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { ambilKlaimDiajukan, ambilVerifikasi, cariKlaim, cekPetugas, daftarKlaimSebarang, PILIHAN_BUKTI_PENGUAT, putuskanKlaim } from './repository';
 import type { AksesPetugas, DataVerifikasi, KlaimDiajukan } from './types';
+import { KepalaHalaman, NavPetugas } from '../komponen/umum';
+import { Bertahap, ItemBertahap } from '../komponen/gerak';
+import '../home.css';
 import './verifikasi-klaim.css';
 
 function waktu(nilai: string) {
@@ -95,11 +98,8 @@ export default function VerifikasiKlaim() {
   const kembali = () => { setData(null); void muatDaftar(); };
 
   return <main className="view-phone uc15">
-    <header className="view-header">
-      {data ? <button className="back" onClick={kembali} disabled={proses} aria-label="Kembali ke daftar klaim"><img src="/uc15/arrow-left.svg" alt="" /></button>
-        : <Link href="/petugas" aria-label="Kembali ke Halaman Petugas"><img src="/uc15/arrow-left.svg" alt="" /></Link>}
-      <h1>Verifikasi Klaim</h1>
-    </header>
+    {data ? <KepalaHalaman judul="Verifikasi Klaim" labelKembali="Kembali ke daftar klaim" onKembali={() => { if (!proses) kembali(); }} />
+      : <KepalaHalaman judul="Verifikasi Klaim" labelKembali="Kembali ke Halaman Petugas" kembali="/petugas" />}
     <section className="view-content">
       {akses === null && <p className="uc15-info">Memeriksa akses...</p>}
       {akses === 'tanpa-konfigurasi' && <p className="uc15-info">Konfigurasi Supabase belum tersedia.</p>}
@@ -113,16 +113,16 @@ export default function VerifikasiKlaim() {
           <button type="submit" disabled={proses}>Cari Klaim</button>
           {galatCari && <p className="uc15-galat" role="alert">{galatCari}</p>}
         </form>
-        <div className="work-heading"><h2>Klaim Diajukan</h2><span>{daftar.length} klaim</span></div>
-        {daftar.map((k) => <article className="work-card" key={k.id}>
-          <strong>{k.barang_nama}</strong>
-          <span className="uc15-kecil">{k.nomor_pengajuan} • {k.pengaju_nama}</span>
-          <span className="uc15-kecil">Diajukan {waktu(k.created_at)}</span>
-          <button className="work-button" disabled={proses} onClick={() => bukaDariDaftar(k.id)}>Detail Klaim</button>
-        </article>)}
+        <div className="home-section-heading"><h2>Klaim Diajukan</h2><span className="text-[11px] text-gray-500">{daftar.length} klaim</span></div>
+        {daftar.length > 0 && <Bertahap className="home-recent-list">
+          {daftar.map((k) => <ItemBertahap key={k.id}><article className="work-card">
+            <div className="flex"><span className="find-copy"><strong>{k.barang_nama}</strong><span>{k.nomor_pengajuan} • {k.pengaju_nama}</span><small>Diajukan {waktu(k.created_at)}</small></span></div>
+            <button className="work-button cursor-pointer text-[13px]" disabled={proses} onClick={() => bukaDariDaftar(k.id)}>Detail Klaim</button>
+          </article></ItemBertahap>)}
+        </Bertahap>}
         {memuatDaftar && <p className="uc15-info" role="status">Memuat daftar klaim...</p>}
         {galatDaftar && <div className="uc15-galat" role="alert">{galatDaftar} <button type="button" onClick={muatDaftar}>Muat ulang</button></div>}
-        {!memuatDaftar && !galatDaftar && !daftar.length && <p className="uc15-info">Tidak ada klaim yang menunggu verifikasi.</p>}
+        {!memuatDaftar && !galatDaftar && !daftar.length && <p className="home-recent-empty">Tidak ada klaim yang menunggu verifikasi.</p>}
       </>}
 
       {akses === 'petugas' && data && <>
@@ -140,7 +140,7 @@ export default function VerifikasiKlaim() {
           {data.jawaban.map((j) => <div className="uc15-jawaban" key={j.urutan}>
             <b>{j.urutan}. {j.pertanyaan}</b>
             <span className="temuan">Temuan: {j.jawaban_rahasia}</span>
-            <span className="klaim">Klaim: {j.jawaban_klaim ?? '— belum dijawab'}</span>
+            <span className="klaim">Klaim: {j.jawaban_klaim ?? '(belum dijawab)'}</span>
           </div>)}
           {!data.jawaban.length && <span className="uc15-kecil">Laporan temuan ini belum memiliki pertanyaan verifikasi.</span>}
         </article>
@@ -194,5 +194,6 @@ export default function VerifikasiKlaim() {
         </form> : <p className="uc15-info">Klaim ini sudah tidak menunggu verifikasi.</p>}
       </>}
     </section>
+    <NavPetugas aktif="Barang" />
   </main>;
 }

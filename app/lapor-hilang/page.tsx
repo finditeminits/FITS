@@ -150,7 +150,7 @@ export default function Home() {
       </div>}
       {step === 4 && <div className="content report-stage report-preview">
         <div className="success-ring"><div className="success-icon"><img src={icons + '24f50.svg'} alt="" /></div></div><h2 className="success-title">Laporan Kehilangan Berhasil Dibuat</h2><p className="intro success-title">Laporan kehilanganmu telah tersimpan. Pantau status laporan secara berkala.</p>
-        <div className="summary"><strong>Ringkasan Laporan</strong><span className="status">Aktif</span><dl><dt>Nama Barang</dt><dd>{report.barang}</dd><dt>Kategori</dt><dd>{category}</dd><dt>Lokasi</dt><dd>{locations.join(', ')}</dd><dt className="summary-date">Tanggal kehilangan</dt><dd>{report.tanggal ? new Date(report.tanggal + 'T00:00:00Z').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '—'}</dd><dt>Nomor laporan</dt><dd className="report-number">{nomorLaporan}</dd></dl></div>
+        <div className="summary"><strong>Ringkasan Laporan</strong><span className="status">Aktif</span><dl><dt>Nama Barang</dt><dd>{report.barang}</dd><dt>Kategori</dt><dd>{category}</dd><dt>Lokasi</dt><dd>{locations.join(', ')}</dd><dt className="summary-date">Tanggal kehilangan</dt><dd>{report.tanggal ? new Date(report.tanggal + 'T00:00:00Z').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '-'}</dd><dt>Nomor laporan</dt><dd className="report-number">{nomorLaporan}</dd></dl></div>
       </div>}
       {(step !== 3 || notice) && <div className={step === 4 ? 'actions success-actions' : 'actions'}>
         {notice && <p className="notice" role="status">{notice} {notice.startsWith('Silakan masuk') && <Link href="/masuk">Masuk</Link>}</p>}
