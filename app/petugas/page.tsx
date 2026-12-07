@@ -6,15 +6,18 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import PopupKeluar from '../komponen/popup-keluar';
+import { KepalaHalaman, LencanaStatus, NavPetugas } from '../komponen/umum';
+import { Bertahap, ItemBertahap, KartuTautan } from '../komponen/gerak';
+import type { StatusLaporan } from '../../lib/fits/tipe';
+import logo from '../logo.png';
 import { cekPetugas } from '../verifikasi-klaim/repository';
 import { ambilMenungguPenyerahan } from '../penerimaan-barang/repository';
 import type { PenyerahanMenunggu } from '../penerimaan-barang/types';
 import type { AksesPetugas } from '../verifikasi-klaim/types';
 import { ambilDataPetugas, JENIS_DOKUMENTASI, jenisPratinjau, periksaDokumentasi, selesaikan, statusBerikutnya } from './repository';
 import type { DataPetugas, JenisDokumentasi, Pekerjaan } from './types';
+import '../home.css';
 import './petugas.css';
-
-const NAV = [['863b8.svg', 'Beranda', '/'], ['c3699.svg', 'Pekerjaan', '/petugas'], ['0685c.svg', 'Barang', '/verifikasi-klaim'], ['1d0ab.svg', 'Profil', '/profil']];
 
 function tanggal(nilai: string) {
   return new Date(nilai).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
@@ -78,21 +81,26 @@ function HalamanPetugas() {
 
   const isi = typeof data === 'object' && data ? data : null;
 
-  return <main className="view-phone uc16">
-    <header className="view-header officer-header">
-      {dipilih && <button className="back" aria-label="Kembali" disabled={proses} onClick={() => setDipilih(null)}><img src="/uc16/6dca7.svg" alt="" /></button>}
-      <h1>{dipilih ? 'Pembaruan Status' : 'Halaman Petugas'}</h1>
-      {!dipilih && <Link href="/profil" className="profile-icon !h-8 !w-8" aria-label="Profil"><img className="!h-[18px] !w-[18px]" src="/uc16/76c33.svg" alt="" /></Link>}
-    </header>
+  const jumlahPenyerahan = Array.isArray(penyerahan) ? penyerahan.length : 0;
 
-    {akses !== 'petugas' ? <section className="view-content officer-content">
+  // Daftar memakai kerangka Beranda pengguna; Pembaruan Status memakai kerangka halaman isian.
+  return <main className={(dipilih ? 'view-phone' : 'home-phone') + ' uc16'}>
+    {dipilih ? <KepalaHalaman judul="Pembaruan Status" labelKembali="Kembali" onKembali={() => { if (!proses) setDipilih(null); }} />
+      : <header className="home-header">
+        <Link className="home-brand" href="/petugas" aria-label="FITS Halaman Petugas"><img src={logo.src} alt="" width={48} height={48} /></Link>
+        <div className="home-tools">
+          <Link href="/profil" aria-label="Profil" className="home-profile"><img src="/icons/5c528.svg" alt="" /></Link>
+        </div>
+      </header>}
+
+    {akses !== 'petugas' ? <section className="home-content">
       {akses === null && <p className="officer-note">Memeriksa akses...</p>}
       {akses === 'tanpa-konfigurasi' && <p className="officer-note">Konfigurasi Supabase belum tersedia.</p>}
       {akses === 'belum-masuk' && <p className="officer-note">Masuk dengan akun Petugas terlebih dahulu. <Link href="/masuk?next=/petugas">Masuk</Link></p>}
       {akses === 'gagal' && <p className="uc16-galat" role="alert">Akses Petugas belum bisa diperiksa. Muat ulang halaman untuk mencoba lagi.</p>}
       {akses === 'bukan-petugas' && <p className="uc16-galat" role="alert">Halaman ini khusus untuk Petugas.</p>}
-    </section> : !dipilih ? <section className="view-content officer-content">
-      <div className="greeting"><h2>Halo, Petugas!</h2><p>Pekerjaan serah terima barang</p></div>
+    </section> : !dipilih ? <section className="home-content">
+      <div className="home-greeting"><h1>Halo, Petugas!</h1><p>Pekerjaan serah terima barang</p></div>
       {params.get('diterima') && <p className="uc16-berhasil" role="status">Barang {params.get('diterima')} berhasil diterima. Status laporan kini Tersedia.</p>}
       {params.get('penerimaan') === 'ditolak' && <p className="uc16-galat" role="status">Penerimaan {params.get('nomor') || 'barang'} ditolak. Status laporan tetap Menunggu Penyerahan.</p>}
       {typeof data === 'string' && <p className="uc16-galat" role="alert">{data}</p>}
@@ -104,43 +112,59 @@ function HalamanPetugas() {
           <p>{hasil.pos_drop_off ?? 'Pos Drop-off'} • Klaim {hasil.nomor_pengajuan}</p>
         </article>
       </>}
+      <Bertahap className="home-actions">
+        <KartuTautan href="/verifikasi-klaim" className="home-action-card report-lost">
+          <span className="action-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Zm-3 9 2 2 4-4" /></svg></span>
+          <strong>Verifikasi Klaim</strong><span>Periksa pengajuan<br />klaim barang.</span>
+        </KartuTautan>
+        <KartuTautan href="#menunggu-penyerahan" className="home-action-card report-found">
+          <span className="action-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 0v9l9 5 9-5V8M12 13v9" /></svg></span>
+          <strong>Terima Barang</strong><span>Lihat barang yang<br />menunggu diserahkan.</span>
+        </KartuTautan>
+      </Bertahap>
       {isi && <>
-        <div className="count-card"><strong>{isi.pekerjaan.length}</strong><b>Laporan Temuan Diklaim</b><img src="/uc16/3a01a.svg" alt="" /></div>
         <div className="stats">
+          <div><strong>{isi.pekerjaan.length}</strong><span>Laporan Diklaim</span></div>
           <div><strong>{isi.jumlah_tersedia}</strong><span>Barang Tersedia</span></div>
           <div><strong>{isi.jumlah_terverifikasi}</strong><span>Klaim Terverifikasi</span></div>
         </div>
-        <Link href="/verifikasi-klaim" className="uc16-tautan">Verifikasi Klaim (UC-15)</Link>
-        <div className="work-heading"><h2>Menunggu Penyerahan</h2><span>{Array.isArray(penyerahan) ? penyerahan.length : 0} laporan</span></div>
+        <div id="menunggu-penyerahan" className="home-section-heading scroll-mt-24"><h2>Menunggu Penyerahan</h2><span className="text-[11px] text-gray-500">{jumlahPenyerahan} laporan</span></div>
         {typeof penyerahan === 'string' && <p className="uc16-galat" role="alert">{penyerahan}</p>}
-        {Array.isArray(penyerahan) && penyerahan.map((l) => <article className="work-card" key={l.id}>
-          <div className="work-top"><div><h3>{l.barang_nama}</h3><p>{l.barang_kategori} • {l.lokasi}</p><p>Dilaporkan {tanggal(l.created_at)}</p><p>{l.nomor_laporan}</p></div></div>
-          <div className="work-status"><span className="badge yellow">Menunggu Penyerahan</span><span>{l.pos_drop_off ?? 'Pos Drop-off'}</span></div>
-          {l.menunggu_ganti_pertanyaan && <p className="uc16-galat">Menunggu penemu mengganti Pertanyaan Verifikasi.</p>}
-          <Link className="work-button grid place-items-center text-[13px] no-underline" href={`/penerimaan-barang/${l.id}`}>Terima Barang</Link>
-        </article>)}
-        {Array.isArray(penyerahan) && !penyerahan.length && <p className="officer-note">Tidak ada barang yang menunggu penyerahan.</p>}
-        <div className="work-heading"><h2>Pekerjaan Menunggu</h2><span>{isi.pekerjaan.length} pekerjaan</span></div>
-        {isi.pekerjaan.map((p) => <article className="work-card" key={p.id_klaim}>
-          <div className="work-top"><div><h3>{p.barang_nama}</h3><p>{p.barang_kategori} • {p.lokasi}</p><p>{tanggal(p.tanggal_penemuan)}</p><p>{p.nomor_laporan}</p></div></div>
-          <div className="work-status"><span className="badge blue">{p.status_laporan}</span><span>Klaim Terverifikasi</span></div>
-          <strong className="claim-number">{p.nomor_pengajuan} • {p.pengaju_nama}</strong>
-          <button className="work-button" onClick={() => bukaDetail(p)}>Detail Serah Terima</button>
-        </article>)}
-        {!isi.pekerjaan.length && <p className="officer-note">Tidak ada laporan yang menunggu serah terima.</p>}
+        {Array.isArray(penyerahan) && penyerahan.length > 0 && <Bertahap className="home-recent-list">
+          {penyerahan.map((l) => <ItemBertahap key={l.id}><article className="work-card">
+            <div className="flex items-start justify-between gap-3">
+              <span className="find-copy"><strong>{l.barang_nama}</strong><span>{l.barang_kategori} • {l.lokasi}</span><span>{l.pos_drop_off ?? 'Pos Drop-off'}</span><small>Dilaporkan {tanggal(l.created_at)} • {l.nomor_laporan}</small></span>
+              <LencanaStatus status="Menunggu Penyerahan" />
+            </div>
+            {l.menunggu_ganti_pertanyaan && <p className="uc16-galat">Menunggu penemu mengganti Pertanyaan Verifikasi.</p>}
+            <Link className="work-button grid place-items-center text-[13px] no-underline" href={`/penerimaan-barang/${l.id}`}>Terima Barang</Link>
+          </article></ItemBertahap>)}
+        </Bertahap>}
+        {Array.isArray(penyerahan) && !penyerahan.length && <p className="home-recent-empty">Tidak ada barang yang menunggu penyerahan.</p>}
+        <div className="home-section-heading"><h2>Pekerjaan Menunggu</h2><span className="text-[11px] text-gray-500">{isi.pekerjaan.length} pekerjaan</span></div>
+        {isi.pekerjaan.length > 0 && <Bertahap className="home-recent-list">
+          {isi.pekerjaan.map((p) => <ItemBertahap key={p.id_klaim}><article className="work-card">
+            <div className="flex items-start justify-between gap-3">
+              <span className="find-copy"><strong>{p.barang_nama}</strong><span>{p.barang_kategori} • {p.lokasi}</span><span>Klaim {p.nomor_pengajuan} • {p.pengaju_nama}</span><small>{tanggal(p.tanggal_penemuan)} • {p.nomor_laporan}</small></span>
+              <LencanaStatus status={p.status_laporan as StatusLaporan} />
+            </div>
+            <button className="work-button cursor-pointer text-[13px]" onClick={() => bukaDetail(p)}>Detail Serah Terima</button>
+          </article></ItemBertahap>)}
+        </Bertahap>}
+        {!isi.pekerjaan.length && <p className="home-recent-empty">Tidak ada laporan yang menunggu serah terima.</p>}
       </>}
       {/* UC-17: Petugas keluar melalui menu Keluar di Halaman Petugas. */}
-      <button type="button" onClick={() => setPopupKeluar(true)} aria-haspopup="dialog" className="uc16-tautan cursor-pointer self-start border-0 bg-transparent p-0 !text-red-600">Keluar dari Akun</button>
+      <button type="button" onClick={() => setPopupKeluar(true)} aria-haspopup="dialog" className="cursor-pointer rounded-xl border border-solid border-[#dde1e7] bg-white py-3.5 text-sm font-semibold text-red-600">Keluar dari Akun</button>
     </section> : <>
-      <section className="view-content officer-content status-detail">
+      <section className="view-content status-detail">
         <article className="work-card"><div className="work-top"><div>
-          <h3>{dipilih.barang_nama}</h3><p>{dipilih.barang_kategori} • {dipilih.nomor_laporan}</p><span className="badge blue">{dipilih.status_laporan}</span>
+          <h3>{dipilih.barang_nama}</h3><p>{dipilih.barang_kategori} • {dipilih.nomor_laporan}</p><LencanaStatus status={dipilih.status_laporan as StatusLaporan} />
         </div></div><p>{dipilih.lokasi} • {tanggal(dipilih.tanggal_penemuan)}</p></article>
         <article className="work-card claim-card"><strong>{dipilih.nomor_pengajuan}</strong>
           <div className="work-status"><span>Status Klaim</span><span className="badge green">Terverifikasi</span></div>
           <p>Pengklaim: {dipilih.pengaju_nama}</p><p>Diajukan {tanggal(dipilih.diajukan)}</p><strong>{dipilih.pos_drop_off ?? 'Pos Drop-off'}</strong></article>
         <article className="work-card claim-card">
-          <div className="work-status"><span>Status Laporan Saat Ini</span><span className="badge blue">{dipilih.status_laporan}</span></div>
+          <div className="work-status"><span>Status Laporan Saat Ini</span><LencanaStatus status={dipilih.status_laporan as StatusLaporan} /></div>
           <strong>Status Berikutnya</strong>
           {statusBerikutnya(dipilih.status_laporan) && <label className="status-choice">
             <input type="checkbox" checked={status === 'Selesai'} onChange={(e) => setStatus(e.target.checked ? 'Selesai' : '')} /> Selesai
@@ -167,9 +191,7 @@ function HalamanPetugas() {
       </div>
     </>}
 
-    <nav className="view-nav officer-nav" aria-label="Navigasi petugas">{NAV.map(([ikon, label, href]) =>
-      <Link key={label} href={href} className={label === 'Pekerjaan' ? 'active' : ''} aria-current={label === 'Pekerjaan' ? 'page' : undefined}><img src={'/uc16/' + ikon} alt="" /><span>{label}</span></Link>)}
-    </nav>
+    <NavPetugas aktif="Pekerjaan" />
     {popupKeluar && <PopupKeluar onBatal={() => setPopupKeluar(false)} />}
   </main>;
 }

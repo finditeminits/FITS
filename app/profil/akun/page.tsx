@@ -67,7 +67,7 @@ export default function AkunKeamanan() {
         </label>
         <label>
           <span>NRP</span>
-          <input name="nrp" value={profil.nrp ?? '—'} readOnly aria-readonly="true" />
+          <input name="nrp" value={profil.nrp ?? '-'} readOnly aria-readonly="true" />
           <small className="text-gray-500">NRP tidak dapat diubah.</small>
         </label>
         <button type="submit" className="grid h-12 cursor-pointer place-items-center rounded-lg border-0 bg-[#ffcc29] text-sm font-bold text-gray-800 disabled:cursor-wait disabled:bg-[#e1e4e9] disabled:text-gray-500" disabled={proses}>{proses ? 'Menyimpan...' : 'SIMPAN'}</button>

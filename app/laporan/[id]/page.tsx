@@ -75,7 +75,7 @@ function Detail() {
             <div><span>Kategori</span><strong>{laporan.barang_kategori}</strong></div>
             <div><span>{laporan.jenis === 'Kehilangan' ? 'Tanggal kehilangan' : 'Tanggal ditemukan'}</span><strong>{tanggal(laporan.tanggal)}</strong></div>
           </div>
-          <div><span>{laporan.jenis === 'Kehilangan' ? 'Rute kehilangan' : 'Lokasi ditemukan'}</span><strong>{laporan.lokasi || '—'}</strong></div>
+          <div><span>{laporan.jenis === 'Kehilangan' ? 'Rute kehilangan' : 'Lokasi ditemukan'}</span><strong>{laporan.lokasi || '-'}</strong></div>
           {laporan.deskripsi && <div><span>Deskripsi</span><strong>{laporan.deskripsi}</strong></div>}
           <div><span>Tanggal dilaporkan</span><strong>{waktu(laporan.created_at)}</strong></div>
           {laporan.jenis === 'Kehilangan' && <div className="detail-number"><span>Aktif sampai</span><strong>{tanggal(laporan.tanggal_kadaluarsa)}</strong></div>}
@@ -89,7 +89,7 @@ function Detail() {
         {laporan.jenis === 'Temuan' && laporan.status_laporan === 'Menunggu Penyerahan' && <article className="handover-notice">
           <img src="/uc08/1d73d.svg" alt="" />
           <div><strong>Antar barang ke pos sebelum batas waktu</strong><span>{laporan.pos_drop_off ?? 'Pos Drop-off'}</span>
-            <b>{laporan.batas_penyerahan ? waktu(laporan.batas_penyerahan) : '—'}</b></div>
+            <b>{laporan.batas_penyerahan ? waktu(laporan.batas_penyerahan) : '-'}</b></div>
         </article>}
 
         {terkait?.status === 'galat' && <p role="status" className="no-results">{terkait.pesan}</p>}
@@ -115,7 +115,7 @@ function Detail() {
           <h2>Riwayat Status</h2>
           {riwayatTampil.map((r, i) => <div className={'history-item' + (r.status === 'Kadaluarsa' ? ' !text-red-700 [&_strong]:!text-red-700' : '')} key={i}>
             <img src="/uc08/92b85.svg" alt="" />
-            <div><strong>{r.keterangan}</strong><p>{waktu(r.waktu)} — {r.aktor}</p>{r.catatan && <p>Catatan: {r.catatan}</p>}</div>
+            <div><strong>{r.keterangan}</strong><p>{waktu(r.waktu)} - {r.aktor}</p>{r.catatan && <p>Catatan: {r.catatan}</p>}</div>
           </div>)}
           {riwayat.length > 1 && <button className="history-button" onClick={() => setRiwayatLengkap(!riwayatLengkap)}>
             {riwayatLengkap ? 'Sembunyikan Riwayat' : 'Lihat Riwayat Lengkap'}<img src="/uc08/9221c.svg" alt="" />
