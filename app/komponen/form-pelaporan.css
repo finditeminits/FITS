@@ -238,17 +238,7 @@
 
 @media (min-width: 600px) {
   .report-flow {
-    @apply my-4 rounded-2xl shadow-lg ring-1 ring-fits-navy/10;
-    min-height: calc(100dvh - 32px);
-  }
-
-  .report-flow .report-header {
-    @apply rounded-t-2xl;
-  }
-
-  .report-flow > nav,
-  .report-flow:not(:has(> nav)) .actions {
-    @apply rounded-b-2xl;
+    min-height: calc(100dvh - 40px);
   }
 }
 
@@ -258,4 +248,29 @@
     animation: none;
     transition: none;
   }
+}
+
+/* UC-06: foto barang serupa sengaja terpotong agar hanya sebagian barang terlihat. */
+.similar-photo-crop {
+  @apply overflow-hidden;
+}
+
+.similar-photo-crop img {
+  @apply size-full object-cover;
+  transform: scale(1.8);
+  transform-origin: center;
+}
+
+/* UC-05 dan UC-07: penanda isian wajib yang kosong. */
+.report-flow [aria-invalid='true'],
+.report-flow .report-photo-picker[data-galat='true'] .upload {
+  @apply border-red-600 bg-red-50/40;
+}
+
+.report-flow .report-categories-invalid .categories button {
+  @apply border-red-600;
+}
+
+.report-field-error {
+  @apply mt-1 block text-xs font-normal leading-snug text-red-700;
 }

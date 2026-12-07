@@ -8,6 +8,13 @@ export type KlaimDiajukan = {
   created_at: string;
 };
 
+export type KlaimSebarang = {
+  id: string;
+  nomor_pengajuan: string;
+  pengaju_nama: string;
+  waktu_pengajuan: string;
+};
+
 export type JawabanVerifikasi = {
   urutan: number;
   pertanyaan: string;
@@ -41,6 +48,7 @@ export type DataVerifikasi = {
   bukti: { id: string; jenis: string; nama_berkas: string; path_storage: string; url?: string }[];
   laporan_kehilangan: { nomor_laporan: string; barang_nama: string; deskripsi: string; lokasi: string; created_at: string }[];
   klaim_lain: string[];
+  klaim_diajukan?: KlaimSebarang[]; // semua klaim Diajukan atas laporan yang sama, termasuk yang dibuka
   hasil_verifikasi: HasilVerifikasi | null;
 };
 

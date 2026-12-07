@@ -1,11 +1,11 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { isBerkasBuktiValid } from '../../lib/fits/klaim';
+import { useEffect, useRef, useState } from 'react';
+import { MAKS_BUKTI, periksaBerkasBukti } from '../../lib/fits/klaim';
 import type { LampiranBukti } from '../../lib/fits/repositori';
 import { JENIS_BUKTI, type JenisBukti, type PertanyaanPublik } from '../../lib/fits/tipe';
 
-type BuktiDenganPratinjau = LampiranBukti & { urlPratinjau?: string };
+type BuktiDenganPratinjau = LampiranBukti & { idLokal: string; urlPratinjau?: string };
 
 type Props = {
   barang: { nama: string; kategori: string; foto: string };
@@ -33,7 +33,8 @@ export function FormVerifikasi({ barang, pertanyaan, onKirim }: Props) {
   const [kosong, setKosong] = useState<Set<string>>(new Set());
   const [pilihBukti, setPilihBukti] = useState(false);
   const [jenisDipilih, setJenisDipilih] = useState<JenisBukti | null>(null);
-  const [bukti, setBukti] = useState<BuktiDenganPratinjau | null>(null);
+  const [daftarBukti, setDaftarBukti] = useState<BuktiDenganPratinjau[]>([]);
+  const daftarBuktiRef = useRef<BuktiDenganPratinjau[]>([]);
   const [galatBukti, setGalatBukti] = useState('');
   const [sedangKirim, setSedangKirim] = useState(false);
   const [galatKirim, setGalatKirim] = useState('');
@@ -50,34 +51,41 @@ export function FormVerifikasi({ barang, pertanyaan, onKirim }: Props) {
     }
   }
 
+  // Object URL pratinjau dilepas saat komponen dilepas.
+  useEffect(() => () => {
+    daftarBuktiRef.current.forEach(b => { if (b.urlPratinjau) URL.revokeObjectURL(b.urlPratinjau); });
+  }, []);
+
+  function simpanDaftarBukti(baru: BuktiDenganPratinjau[]) {
+    daftarBuktiRef.current = baru;
+    setDaftarBukti(baru);
+  }
+
   function bukaPilihanBukti() {
-    setJenisDipilih(bukti?.jenis ?? null);
+    setJenisDipilih(null);
     setGalatBukti('');
     setPilihBukti(true);
   }
 
-  // UC-14 Alternate 2: Pengguna melampirkan Bukti Pendukung
+  // UC-14 Alternate 2: Pengguna melampirkan Bukti Pendukung (maksimal MAKS_BUKTI berkas)
   function tambahBukti(berkas: FileList | null) {
     const f = berkas?.[0];
     if (!f) return;
-    if (!isBerkasBuktiValid(f.type)) {
-      setGalatBukti('Bukti Pendukung harus berupa gambar atau PDF.');
+    const galat = periksaBerkasBukti({ tipeBerkas: f.type, ukuran: f.size, jumlahSaatIni: daftarBukti.length });
+    if (galat) {
+      setGalatBukti(galat);
       return;
     }
-    if (f.size > 5 * 1024 * 1024) {
-      setGalatBukti('Ukuran bukti pendukung maksimal 5 MB.');
-      return;
-    }
-    if (bukti?.urlPratinjau) URL.revokeObjectURL(bukti.urlPratinjau);
     const urlPratinjau = f.type.startsWith('image/') ? URL.createObjectURL(f) : undefined;
-    setBukti({ jenis: jenisDipilih ?? tebakJenis(f.name), namaBerkas: f.name, tipeBerkas: f.type, berkas: f, urlPratinjau });
+    simpanDaftarBukti([...daftarBukti, { idLokal: crypto.randomUUID(), jenis: jenisDipilih ?? tebakJenis(f.name), namaBerkas: f.name, tipeBerkas: f.type, berkas: f, urlPratinjau }]);
     setGalatBukti('');
     setPilihBukti(false);
   }
 
-  function hapusBukti() {
-    if (bukti?.urlPratinjau) URL.revokeObjectURL(bukti.urlPratinjau);
-    setBukti(null);
+  function hapusBukti(idLokal: string) {
+    const target = daftarBukti.find(b => b.idLokal === idLokal);
+    if (target?.urlPratinjau) URL.revokeObjectURL(target.urlPratinjau);
+    simpanDaftarBukti(daftarBukti.filter(b => b.idLokal !== idLokal));
   }
 
   async function kirimJawaban() {
@@ -90,7 +98,7 @@ export function FormVerifikasi({ barang, pertanyaan, onKirim }: Props) {
     setSedangKirim(true);
     setGalatKirim('');
     try {
-      await onKirim(jawaban, bukti ? [{ jenis: bukti.jenis, namaBerkas: bukti.namaBerkas, tipeBerkas: bukti.tipeBerkas, berkas: bukti.berkas }] : []);
+      await onKirim(jawaban, daftarBukti.map(({ jenis, namaBerkas, tipeBerkas, berkas }) => ({ jenis, namaBerkas, tipeBerkas, berkas })));
     } catch (e) {
       setGalatKirim(e instanceof Error ? e.message : 'Klaim gagal dikirim.');
       setSedangKirim(false);
@@ -141,8 +149,9 @@ export function FormVerifikasi({ barang, pertanyaan, onKirim }: Props) {
         </p>
 
         {/* Bukti Pendukung (UC-14 Alternate 2) */}
-        <div className={`verifikasi-bukti${bukti || pilihBukti ? ' terisi' : ''}`}>
+        <div className={`verifikasi-bukti${daftarBukti.length || pilihBukti ? ' terisi' : ''}`}>
           <strong>Bukti Pendukung (Opsional)</strong>
+          {daftarBukti.length > 0 && <span className="bukti-hitung">{daftarBukti.length} dari {MAKS_BUKTI} berkas</span>}
 
           {pilihBukti ? (
             <div className="pilihan-bukti">
@@ -168,28 +177,36 @@ export function FormVerifikasi({ barang, pertanyaan, onKirim }: Props) {
               <small>Gambar atau PDF</small>
               {galatBukti && <small className="galat-teks" role="alert">{galatBukti}</small>}
             </div>
-          ) : bukti ? (
-            <>
-              <div className="bukti-terlampir">
-                <div className="bukti-thumb">
-                  {bukti.urlPratinjau ? <img src={bukti.urlPratinjau} alt="" /> : <IkonGaleri />}
-                </div>
-                <div className="bukti-info">
-                  <strong>{bukti.namaBerkas}</strong>
-                  <div>
-                    <span>{bukti.jenis}</span>
-                    <button type="button" className="bukti-aksi-ganti" onClick={bukaPilihanBukti}>Ganti</button>
-                    <button type="button" className="bukti-aksi-hapus" onClick={hapusBukti}>Hapus</button>
-                  </div>
-                </div>
-              </div>
-              <span className="bukti-sukses-pesan" role="status">Bukti pendukung berhasil ditambahkan.</span>
-            </>
           ) : (
-            <button type="button" className="upload-bukti-btn" onClick={bukaPilihanBukti}>
-              <IkonGaleri />
-              Tambahkan Bukti Pendukung
-            </button>
+            <>
+              {daftarBukti.length > 0 && (
+                <ul className="daftar-bukti">
+                  {daftarBukti.map(bukti => (
+                    <li className="bukti-terlampir" key={bukti.idLokal}>
+                      <div className="bukti-thumb">
+                        {bukti.urlPratinjau ? <img src={bukti.urlPratinjau} alt="" /> : <IkonGaleri />}
+                      </div>
+                      <div className="bukti-info">
+                        <strong>{bukti.namaBerkas}</strong>
+                        <div>
+                          <span>{bukti.jenis}{bukti.tipeBerkas === 'application/pdf' ? ' (PDF)' : ''}</span>
+                          <button type="button" className="bukti-aksi-hapus" aria-label={`Hapus ${bukti.namaBerkas}`} onClick={() => hapusBukti(bukti.idLokal)}>Hapus</button>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {daftarBukti.length > 0 && <span className="bukti-sukses-pesan" role="status">{daftarBukti.length} bukti pendukung siap dikirim.</span>}
+              {daftarBukti.length < MAKS_BUKTI ? (
+                <button type="button" className="upload-bukti-btn" onClick={bukaPilihanBukti}>
+                  <IkonGaleri />
+                  {daftarBukti.length ? 'Tambah Bukti Lain' : 'Tambahkan Bukti Pendukung'}
+                </button>
+              ) : (
+                <small className="bukti-penuh">Batas {MAKS_BUKTI} berkas tercapai.</small>
+              )}
+            </>
           )}
 
           <input

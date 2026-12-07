@@ -3,7 +3,7 @@
 // UC-15 Memverifikasi Klaim Barang: Halaman Verifikasi Klaim (view page + form keputusan).
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { ambilKlaimDiajukan, ambilVerifikasi, cariKlaim, cekPetugas, PILIHAN_BUKTI_PENGUAT, putuskanKlaim } from './repository';
+import { ambilKlaimDiajukan, ambilVerifikasi, cariKlaim, cekPetugas, daftarKlaimSebarang, PILIHAN_BUKTI_PENGUAT, putuskanKlaim } from './repository';
 import type { AksesPetugas, DataVerifikasi, KlaimDiajukan } from './types';
 import './verifikasi-klaim.css';
 
@@ -158,9 +158,18 @@ export default function VerifikasiKlaim() {
           {data.laporan_kehilangan.map((l) => <div className="uc15-jawaban" key={l.nomor_laporan}>
             <b>{l.barang_nama} • {l.nomor_laporan}</b><span>{l.deskripsi}</span><span className="uc15-kecil">Rute: {l.lokasi}</span>
           </div>)}
-          {!data.laporan_kehilangan.length && <span className="uc15-kecil">Pengklaim tidak memiliki laporan kehilangan dengan kategori yang sama.</span>}
-          {data.klaim_lain.length > 0 && <span className="uc15-peringatan">Klaim lain untuk barang ini: {data.klaim_lain.join(', ')}</span>}
+          {!data.laporan_kehilangan.length && <span className="uc15-kecil">Pengklaim tidak memiliki laporan kehilangan yang tertaut Kecocokan dan dibuat sebelum laporan temuan ini.</span>}
+          {!daftarKlaimSebarang(data) && data.klaim_lain.length > 0 && <span className="uc15-peringatan">Klaim lain untuk barang ini: {data.klaim_lain.join(', ')}</span>}
         </article>
+
+        {daftarKlaimSebarang(data) && <article className="work-card">
+          <h2 className="uc15-judul">Klaim Diajukan atas Barang Ini</h2>
+          {daftarKlaimSebarang(data)!.map((k) => <div className="uc15-sebarang" key={k.id}>
+            <div><b>{k.nomor_pengajuan}</b><span className="uc15-kecil">{k.pengaju_nama} • {waktu(k.waktu_pengajuan)}</span></div>
+            {k.id === data.id ? <span className="uc15-sedang">Sedang diperiksa</span>
+              : <button type="button" className="uc15-periksa" disabled={proses} onClick={() => bukaDariDaftar(k.id)}>Periksa</button>}
+          </div>)}
+        </article>}
 
         {data.hasil_verifikasi ? <article className={'uc15-hasil ' + (data.hasil_verifikasi.hasil === 'Cocok' ? 'cocok' : 'tidak')} role="status">
           <img src={data.hasil_verifikasi.hasil === 'Cocok' ? '/uc15/check-navy.svg' : '/uc15/segitiga-peringatan.svg'} alt="" />

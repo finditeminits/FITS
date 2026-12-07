@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { buatKlaim, formatWaktuPengajuan, isBerkasBuktiValid, periksaKelengkapan, periksaPengajuanKlaim, tafsirkanPenolakanKlaim, tanggalWib, terbitkanNomorPengajuan } from './klaim';
+import { buatKlaim, formatWaktuPengajuan, isBerkasBuktiValid, MAKS_BUKTI, periksaBerkasBukti, periksaKelengkapan, periksaPengajuanKlaim, tafsirkanPenolakanKlaim, tanggalWib, terbitkanNomorPengajuan } from './klaim';
 import type { Klaim, PertanyaanPublik } from './tipe';
 
 const pertanyaan: PertanyaanPublik[] = [
@@ -121,6 +121,23 @@ describe('isBerkasBuktiValid', () => {
     ['', false],
   ])('%s -> %s', (tipe, harapan) => {
     expect(isBerkasBuktiValid(tipe)).toBe(harapan);
+  });
+});
+
+describe('periksaBerkasBukti', () => {
+  test('berkas sah diterima', () => {
+    expect(periksaBerkasBukti({ tipeBerkas: 'image/png', ukuran: 1024, jumlahSaatIni: 0 })).toBeNull();
+  });
+  test('tipe selain gambar atau PDF ditolak', () => {
+    expect(periksaBerkasBukti({ tipeBerkas: 'video/mp4', ukuran: 10, jumlahSaatIni: 0 })).toBe('Bukti Pendukung harus berupa gambar atau PDF.');
+  });
+  test('lebih dari 5 MB ditolak', () => {
+    expect(periksaBerkasBukti({ tipeBerkas: 'application/pdf', ukuran: 5 * 1024 * 1024 + 1, jumlahSaatIni: 0 })).toBe('Ukuran bukti pendukung maksimal 5 MB.');
+  });
+  test('batas jumlah berkas', () => {
+    expect(MAKS_BUKTI).toBe(5);
+    expect(periksaBerkasBukti({ tipeBerkas: 'image/png', ukuran: 10, jumlahSaatIni: 4 })).toBeNull();
+    expect(periksaBerkasBukti({ tipeBerkas: 'image/png', ukuran: 10, jumlahSaatIni: 5 })).toBe('Bukti Pendukung maksimal 5 berkas.');
   });
 });
 

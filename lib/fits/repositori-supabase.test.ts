@@ -29,7 +29,7 @@ function buatRepo(masuk = false) {
   const fetchTiruan = async (masukan: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(masukan instanceof Request ? masukan.url : String(masukan));
     const metode = init?.method ?? 'GET';
-    const permintaan = { metode, jalur: url.pathname, kueri: url.searchParams, badan: init?.body && !url.pathname.startsWith('/storage/') ? JSON.parse(String(init.body)) : null };
+    const permintaan = { metode, jalur: url.pathname, kueri: url.searchParams, badan: init?.body && (!url.pathname.startsWith('/storage/') || url.pathname.startsWith('/storage/v1/object/sign/')) ? JSON.parse(String(init.body)) : null };
     riwayat.push(permintaan);
     const penangan = rute[`${metode} ${url.pathname}`] ?? (url.pathname.startsWith('/storage/v1/object/bukti-klaim/') ? rute[`${metode} /storage/bukti-klaim`] : undefined);
     const jawaban = penangan ? penangan(permintaan) : { status: 404, isi: { message: `rute tiruan tidak ada: ${metode} ${url.pathname}` } };
@@ -67,6 +67,60 @@ describe('daftar publik', () => {
     const repo = buatRepo();
     expect(await repo.ambilKategori()).toEqual(['Elektronik', 'Kunci']);
     expect(await repo.ambilLokasi()).toEqual(['Perpustakaan']);
+  });
+});
+
+// UC-12: foto Storage privat ditandatangani lewat satu permintaan sign untuk seluruh daftar.
+describe('foto dari Storage', () => {
+  const PATH_A = 'user-a/foto-1.jpg';
+  const PATH_B = 'user-b/foto-2.jpg';
+  const barisFoto = (id: string, foto: string) => ({ ...BARIS_LAPORAN, id, foto_barang: foto });
+
+  test('path Storage menjadi signed URL, URL biasa dipakai apa adanya', async () => {
+    rute['GET /rest/v1/v_laporan_publik'] = () => ({ isi: [
+      barisFoto('l1', PATH_A), barisFoto('l2', '/uc12/4e0f2.png'), barisFoto('l3', 'https://cdn.test/x.png'), barisFoto('l4', PATH_B),
+    ] });
+    let badan: { expiresIn: number; paths: string[] } | undefined;
+    rute['POST /storage/v1/object/sign/foto-temuan'] = p => {
+      badan = p.badan as typeof badan;
+      return { isi: badan!.paths.map(path => ({ path, error: null, signedURL: `/object/sign/foto-temuan/${path}?token=t-${path.slice(0, 6)}` })) };
+    };
+    const daftar = await buatRepo().ambilDaftarPublik();
+    expect(badan).toEqual({ expiresIn: 3600, paths: [PATH_A, PATH_B] });
+    expect(daftar.map(x => x.fotoBarang)).toEqual([
+      `https://fits.test/storage/v1/object/sign/foto-temuan/${PATH_A}?token=t-user-a`,
+      '/uc12/4e0f2.png', 'https://cdn.test/x.png',
+      `https://fits.test/storage/v1/object/sign/foto-temuan/${PATH_B}?token=t-user-b`,
+    ]);
+  });
+
+  test('tanpa path Storage tidak ada permintaan sign', async () => {
+    await buatRepo().ambilDaftarPublik();
+    expect(riwayat.some(p => p.jalur.includes('/object/sign/'))).toBe(false);
+  });
+
+  test('path yang gagal ditandatangani jatuh ke foto pengganti', async () => {
+    rute['GET /rest/v1/v_laporan_publik'] = () => ({ isi: [barisFoto('l1', PATH_A), barisFoto('l2', PATH_B)] });
+    rute['POST /storage/v1/object/sign/foto-temuan'] = () => ({ isi: [
+      { path: PATH_A, error: 'Object not found', signedURL: null },
+      { path: PATH_B, error: null, signedURL: `/object/sign/foto-temuan/${PATH_B}?token=ok` },
+    ] });
+    const daftar = await buatRepo().ambilDaftarPublik();
+    expect(daftar[0].fotoBarang).toBe('/uc08/no-photo.svg');
+    expect(daftar[1].fotoBarang).toContain('token=ok');
+  });
+
+  test('galat permintaan sign tidak menggagalkan daftar', async () => {
+    rute['GET /rest/v1/v_laporan_publik'] = () => ({ isi: [barisFoto(ID_LAPORAN, PATH_A)] });
+    rute['POST /storage/v1/object/sign/foto-temuan'] = () => ({ status: 400, isi: { message: 'policy belum ada' } });
+    expect((await buatRepo().ambilDaftarPublik())[0].fotoBarang).toBe('/uc08/no-photo.svg');
+  });
+
+  test('detail laporan ikut menandatangani fotonya', async () => {
+    rute['GET /rest/v1/v_laporan_publik'] = () => ({ isi: [barisFoto(ID_LAPORAN, PATH_A)] });
+    rute['POST /storage/v1/object/sign/foto-temuan'] = () => ({ isi: [{ path: PATH_A, error: null, signedURL: `/object/sign/foto-temuan/${PATH_A}?token=d` }] });
+    const hasil = await buatRepo().ambilLaporanPublik(ID_LAPORAN);
+    expect(hasil?.info.fotoBarang).toContain('token=d');
   });
 });
 
@@ -143,6 +197,31 @@ describe('ajukanKlaim', () => {
     const berkas = new Blob(['isi'], { type: 'image/jpeg' });
     await buatRepo(true).ajukanKlaim(ID_LAPORAN, { p1: 'Putih' }, [{ jenis: 'Foto Lama Barang', namaBerkas: 'lama.jpg', tipeBerkas: 'image/jpeg', berkas }]);
     expect(badan).toMatchObject({ p_bukti: [{ namaBerkas: 'lama.jpg', pathStorage: expect.stringMatching(/^user-uji\//) }] });
+  });
+
+  test('mengunggah banyak bukti dan mengirim semuanya sebagai array', async () => {
+    rute['POST /storage/bukti-klaim'] = () => ({ isi: { Key: 'bukti-klaim/tersimpan' } });
+    let badan: { p_bukti: { jenis: string; pathStorage: string }[] } | undefined;
+    rute['POST /rest/v1/rpc/ajukan_klaim_uc14'] = p => { badan = p.badan as typeof badan; return { isi: KLAIM_SERVER }; };
+    await buatRepo(true).ajukanKlaim(ID_LAPORAN, { p1: 'Putih' }, [
+      { jenis: 'Nota Pembelian', namaBerkas: 'nota.pdf', tipeBerkas: 'application/pdf', berkas: new Blob(['a'], { type: 'application/pdf' }) },
+      { jenis: 'Foto Kemasan', namaBerkas: 'kemasan.png', tipeBerkas: 'image/png', berkas: new Blob(['b'], { type: 'image/png' }) },
+    ]);
+    expect(badan?.p_bukti.map(x => x.jenis)).toEqual(['Nota Pembelian', 'Foto Kemasan']);
+    expect(new Set(badan?.p_bukti.map(x => x.pathStorage)).size).toBe(2);
+  });
+
+  test('unggahan yang gagal menghapus berkas yang sudah terunggah', async () => {
+    let urutan = 0;
+    rute['POST /storage/bukti-klaim'] = () => (++urutan === 1 ? { isi: { Key: 'bukti-klaim/a' } } : { status: 400, isi: { message: 'unggah gagal' } });
+    rute['DELETE /storage/v1/object/bukti-klaim'] = () => ({ isi: [] });
+    const blob = (t: string) => new Blob(['x'], { type: t });
+    await expect(buatRepo(true).ajukanKlaim(ID_LAPORAN, {}, [
+      { jenis: 'Nota Pembelian', namaBerkas: 'a.png', tipeBerkas: 'image/png', berkas: blob('image/png') },
+      { jenis: 'Kartu Garansi', namaBerkas: 'b.png', tipeBerkas: 'image/png', berkas: blob('image/png') },
+    ])).rejects.toThrow('unggah gagal');
+    expect(riwayat.some(p => p.metode === 'DELETE' && p.jalur === '/storage/v1/object/bukti-klaim')).toBe(true);
+    expect(riwayat.some(p => p.jalur.endsWith('rpc/ajukan_klaim_uc14'))).toBe(false);
   });
 
   test('penolakan dari database diteruskan apa adanya', async () => {

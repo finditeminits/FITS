@@ -8,6 +8,12 @@ export const JENIS_DOKUMENTASI: JenisDokumentasi[] = ['Foto Penyerahan', 'Tanda 
 const EKSTENSI_BERKAS: Record<string, string> = {
   'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf',
 };
+// Pratinjau Dokumentasi Serah Terima berdasarkan tipe MIME; null bila tipe tidak didukung.
+export function jenisPratinjau(tipe: string): 'gambar' | 'pdf' | null {
+  if (tipe === 'application/pdf') return 'pdf';
+  return tipe.startsWith('image/') && Object.hasOwn(EKSTENSI_BERKAS, tipe) ? 'gambar' : null;
+}
+
 const UKURAN_MAKSIMAL = 5 * 1024 * 1024;
 const BUCKET = 'dokumentasi-serah-terima';
 
