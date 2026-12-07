@@ -6,6 +6,11 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 const KATEGORI = ['Elektronik', 'Dompet/KTP', 'Kunci', 'Lainnya'];
 export const JENIS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
 
+// Pesan kecil di bawah isian yang kosong (UC-05 alt, UC-07 alt 2 dan 4).
+export function PesanGalat({ id, pesan }: { id: string; pesan?: string }) {
+  return pesan ? <small id={id} className="report-field-error" role="alert">{pesan}</small> : null;
+}
+
 export function KepalaPelaporan({ judul, langkah, kembali, sibuk }: {
   judul: string;
   langkah: number;
@@ -47,8 +52,8 @@ export function LangkahPelaporan({ aktif, langkah }: { aktif: number; langkah: r
   </div>;
 }
 
-export function KategoriPelaporan({ nilai, ubah }: { nilai: string; ubah: (nilai: string) => void }) {
-  return <fieldset>
+export function KategoriPelaporan({ nilai, ubah, galat }: { nilai: string; ubah: (nilai: string) => void; galat?: string }) {
+  return <fieldset className={galat ? 'report-categories-invalid' : undefined} aria-invalid={galat ? true : undefined} aria-describedby={galat ? 'galat-kategori' : undefined}>
     <legend>Kategori <i>*</i></legend>
     <div className="categories">
       {KATEGORI.map(kategori => (
@@ -58,14 +63,16 @@ export function KategoriPelaporan({ nilai, ubah }: { nilai: string; ubah: (nilai
         </button>
       ))}
     </div>
+    <PesanGalat id="galat-kategori" pesan={galat} />
   </fieldset>;
 }
 
-export function FotoPelaporan({ id, foto, ubah, wajib = false }: {
+export function FotoPelaporan({ id, foto, ubah, wajib = false, galat }: {
   id: string;
   foto: File | null;
   ubah: (foto: File | null) => void;
   wajib?: boolean;
+  galat?: string;
 }) {
   const galeri = useRef<HTMLInputElement>(null);
   const kamera = useRef<HTMLInputElement>(null);
@@ -84,7 +91,7 @@ export function FotoPelaporan({ id, foto, ubah, wajib = false }: {
     event.currentTarget.value = '';
   }
 
-  return <fieldset className="report-photo-picker">
+  return <fieldset className="report-photo-picker" data-galat={galat ? 'true' : undefined} aria-invalid={galat ? true : undefined} aria-describedby={galat ? id + '-galat' : undefined}>
     <legend>Foto barang {wajib ? <i>*</i> : <span className="report-optional">(opsional)</span>}</legend>
     <input className="file" ref={galeri} id={id + '-gallery'} type="file" hidden accept={JENIS_FOTO.join(',')} onChange={pilih} />
     <input className="file" ref={kamera} id={id + '-camera'} type="file" hidden accept={JENIS_FOTO.join(',')} capture="environment" onChange={pilih} />
@@ -100,5 +107,6 @@ export function FotoPelaporan({ id, foto, ubah, wajib = false }: {
       <button type="button" onClick={() => galeri.current?.click()}><img src="/icons/f8b6d.svg" alt="" />Dari Galeri</button>
       <button type="button" onClick={() => kamera.current?.click()}><img src="/icons/031e4.svg" alt="" />Ambil Foto</button>
     </div>
+    <PesanGalat id={id + '-galat'} pesan={galat} />
   </fieldset>;
 }

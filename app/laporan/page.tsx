@@ -3,7 +3,7 @@
 // UC-08 Memantau Status Laporan: Halaman Laporan Saya (view page).
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { alamatFoto, ambilLaporanSaya, tanggal, warnaStatus } from './repository';
+import { alamatFoto, ambilLaporanSaya, keadaanDaftarLaporan, tanggal, warnaStatus } from './repository';
 import type { Hasil, JenisLaporan, LaporanSaya } from './types';
 
 const JENIS: (JenisLaporan | 'Semua')[] = ['Semua', 'Kehilangan', 'Temuan'];
@@ -13,12 +13,14 @@ export default function LaporanSayaPage() {
   const [jenis, setJenis] = useState<JenisLaporan | 'Semua'>('Semua');
   const [status, setStatus] = useState('Semua');
   const [daftarStatus, setDaftarStatus] = useState<string[]>([]);
+  const [jumlahTotal, setJumlahTotal] = useState<number | null>(null);
   const [hasil, setHasil] = useState<Hasil<LaporanSaya[]> | null>(null);
   const [foto, setFoto] = useState<Record<string, string>>({});
 
   // Pilihan status diambil dari status yang memang dimiliki laporan akun ini.
   useEffect(() => {
     ambilLaporanSaya(null, null).then((h) => {
+      if (h.status === 'ok') setJumlahTotal(h.data.length);
       if (h.status === 'ok') setDaftarStatus([...new Set(h.data.map((l) => l.status_laporan))].sort());
     });
   }, []);
@@ -38,6 +40,7 @@ export default function LaporanSayaPage() {
   }, [jenis, status]);
 
   const daftar = hasil?.status === 'ok' ? hasil.data : [];
+  const keadaan = keadaanDaftarLaporan({ jumlahTampil: daftar.length, jumlahTotal, jenis, status });
 
   return <main className="view-phone uc08">
     <header className="view-header"><Link href="/" aria-label="Kembali"><img src="/uc08/5ce6a.svg" alt="" /></Link><h1>Laporan Saya</h1></header>
@@ -66,7 +69,14 @@ export default function LaporanSayaPage() {
               <Link className="flex items-center gap-1 text-xs font-semibold text-[#073a75] no-underline [&_img]:h-4 [&_img]:w-4" href={`/laporan/${l.id}?jenis=${l.jenis}`}>Detail <img src="/uc08/8c878.svg" alt="" /></Link>
             </div>
           </article>)}
-          {!daftar.length && <div className="flex flex-col items-center gap-2.5 py-6 text-center text-[13px] text-gray-500 [&_img]:w-24"><img src="/uc08/empty-reports.svg" alt="" /><p>Belum Ada Laporan</p></div>}
+          {keadaan === 'belum-punya' && <div className="flex flex-col items-center gap-2.5 py-6 text-center text-[13px] text-gray-500 [&_img]:w-24">
+            <img src="/uc08/empty-reports.svg" alt="" /><p>Belum Ada Laporan</p>
+            <div className="flex w-full gap-2.5">
+              <Link href="/lapor-hilang" className="grid min-h-11 flex-1 place-items-center rounded-lg bg-[#ffcc29] px-3 text-[13px] font-bold text-gray-800 no-underline">Lapor Kehilangan</Link>
+              <Link href="/lapor-temuan" className="grid min-h-11 flex-1 place-items-center rounded-lg border border-[#073a75] bg-white px-3 text-[13px] font-bold text-[#073a75] no-underline">Lapor Temuan</Link>
+            </div>
+          </div>}
+          {keadaan === 'saringan-kosong' && <p className="no-results" role="status">Tidak ada laporan yang sesuai filter</p>}
         </>}
       </>}
     </section>

@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { KepalaHalaman, NavBawah } from '../komponen/umum';
+import PopupKeluar from '../komponen/popup-keluar';
 import { ambilProfil, namaPeran } from './repository';
 import type { HasilProfil } from './types';
 
@@ -16,6 +17,7 @@ function inisial(nama: string, email: string): string {
 
 export default function HalamanProfil() {
   const [hasil, setHasil] = useState<HasilProfil | null>(null);
+  const [popupKeluar, setPopupKeluar] = useState(false);
 
   useEffect(() => {
     let aktif = true;
@@ -54,15 +56,16 @@ export default function HalamanProfil() {
             <span aria-hidden="true" className="text-gray-400">›</span>
           </Link>
           {/* Alternate 2: menu Keluar menjalankan UC-17 (Logout). */}
-          <Link href="/keluar?kembali=/profil" className={MENU + ' text-red-600'}>
+          <button type="button" onClick={() => setPopupKeluar(true)} aria-haspopup="dialog" className={MENU + ' cursor-pointer text-red-600'}>
             <span className="grid h-9 w-9 place-items-center rounded-lg bg-red-50" aria-hidden="true">
               <svg viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>
             </span>
             <span className="flex-1">Keluar</span>
-          </Link>
+          </button>
         </div>
       </>}
     </section>
+    {popupKeluar && <PopupKeluar onBatal={() => setPopupKeluar(false)} />}
     <NavBawah aktif="Profil" />
   </main>;
 }

@@ -5,8 +5,33 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { TombolGerak } from '../komponen/gerak';
 import { supabase } from '../supabase';
+import { sumberFotoSerupa } from './foto';
 
-type Hasil = { id: string; barang_kategori: string; lokasi: string; tanggal: string | null };
+type Hasil = { id: string; barang_kategori: string; lokasi: string; tanggal: string | null; foto_barang?: string | null };
+
+// UC-06: foto ditampilkan terpotong (diperbesar) agar hanya sebagian barang terlihat.
+function FotoTerpotong({ asal, foto }: { asal: 'uc05' | 'uc07'; foto?: string | null }) {
+  const sumber = sumberFotoSerupa(asal, foto);
+  const [url, setUrl] = useState<string | null>(sumber?.jenis === 'langsung' ? sumber.url : null);
+  const kunci = sumber ? JSON.stringify(sumber) : '';
+
+  useEffect(() => {
+    let aktif = true;
+    const s = kunci ? JSON.parse(kunci) as NonNullable<typeof sumber> : null;
+    if (!s) { setUrl(null); return; }
+    if (s.jenis === 'langsung') { setUrl(s.url); return; }
+    setUrl(null);
+    if (!supabase) return;
+    supabase.storage.from(s.bucket).createSignedUrl(s.path, 600)
+      .then(({ data, error }) => { if (aktif) setUrl(!error && data?.signedUrl ? data.signedUrl : null); })
+      .catch(() => { if (aktif) setUrl(null); });
+    return () => { aktif = false; };
+  }, [kunci]);
+
+  return url
+    ? <div className="similar-photo similar-photo-crop"><img src={url} alt="Foto sebagian barang" onError={() => setUrl(null)} /></div>
+    : <div className="similar-photo"><img src="/uc08/no-photo.svg" alt="Foto belum tersedia" /></div>;
+}
 
 export default function BarangSerupa({ nama, kategori, lokasi, asal, onLanjut, sibuk = false }: {
   nama: string; kategori: string; lokasi: string[]; asal: 'uc05' | 'uc07';
@@ -20,7 +45,6 @@ export default function BarangSerupa({ nama, kategori, lokasi, asal, onLanjut, s
   const [dipilih, setDipilih] = useState<string>();
   const lokasiKey = JSON.stringify(lokasi);
   const jenisLaporan = asal === 'uc07' ? 'kehilangan' : 'temuan';
-  const laporanBaru = asal === 'uc07' ? 'temuan' : 'kehilangan';
 
   useEffect(() => {
     let aktif = true;
@@ -70,7 +94,7 @@ export default function BarangSerupa({ nama, kategori, lokasi, asal, onLanjut, s
         {onLanjut && <p>Kamu bisa lanjut menyimpan laporanmu.</p>}
       </div>)}
     {hasil.map(item => <article className={`similar-card ${dipilih === item.id ? 'similar-selected' : ''}`} key={item.id}>
-      <div className="similar-photo"><img src="/uc08/no-photo.svg" alt="Foto belum tersedia" /></div>
+      <FotoTerpotong asal={asal} foto={item.foto_barang} />
       <div className="similar-info"><strong>{item.barang_kategori}</strong>
         <p>{asal === 'uc07' ? 'Lokasi kehilangan' : 'Lokasi penemuan'}: {item.lokasi}</p>
         <p>{asal === 'uc07' ? 'Tanggal kehilangan' : 'Tanggal penemuan'}: {item.tanggal
@@ -83,7 +107,7 @@ export default function BarangSerupa({ nama, kategori, lokasi, asal, onLanjut, s
       </div>
     </article>)}
     {onLanjut && <TombolGerak className="similar-continue" type="button" disabled={!supabase || status === 'mencari' || status === 'masuk' || sibuk} onClick={() => onLanjut(dipilih)}>
-      {sibuk ? 'Menyimpan…' : dipilih ? (asal === 'uc05' ? 'Simpan dan buka pengajuan klaim' : 'Simpan dan beri tahu pemilik') : `Simpan laporan ${laporanBaru}`}
+      {sibuk ? 'Menyimpan…' : dipilih ? (asal === 'uc05' ? 'Simpan dan buka pengajuan klaim' : 'Simpan dan beri tahu pemilik') : 'Lanjutkan Pelaporan'}
     </TombolGerak>}
   </div>;
 }

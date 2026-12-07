@@ -33,6 +33,17 @@ export function isBerkasBuktiValid(tipeBerkas: string) {
   return tipeBerkas.startsWith('image/') || tipeBerkas === 'application/pdf';
 }
 
+// UC-14 Alternate 2: Pengguna dapat melampirkan beberapa Bukti Pendukung. Mengembalikan pesan galat, atau null bila berkas sah.
+export const MAKS_BUKTI = 5;
+export const MAKS_UKURAN_BUKTI = 5 * 1024 * 1024;
+
+export function periksaBerkasBukti(masukan: { tipeBerkas: string; ukuran: number; jumlahSaatIni: number }) {
+  if (masukan.jumlahSaatIni >= MAKS_BUKTI) return `Bukti Pendukung maksimal ${MAKS_BUKTI} berkas.`;
+  if (!isBerkasBuktiValid(masukan.tipeBerkas)) return 'Bukti Pendukung harus berupa gambar atau PDF.';
+  if (masukan.ukuran > MAKS_UKURAN_BUKTI) return 'Ukuran bukti pendukung maksimal 5 MB.';
+  return null;
+}
+
 // Jawaban disimpan apa adanya. Sistem tidak menilai benar atau salahnya (FR-21).
 export function buatKlaim(masukan: {
   nomorPengajuanKlaim: string;

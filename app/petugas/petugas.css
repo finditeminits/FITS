@@ -7,3 +7,8 @@ ul.uc16-galat { @apply pl-7; }
 .uc16-berhasil { @apply m-0 rounded-lg bg-[#dcfce7] px-3 py-2.5 text-xs font-semibold text-[#166534]; }
 .uc16-pilih { @apply h-10 rounded-lg border border-solid border-[#dde1e7] bg-white px-2.5 text-[13px]; }
 .uc16-tautan { @apply text-xs font-bold text-[#073a75]; }
+.uc16-pratinjau { @apply m-0 flex flex-col gap-1.5 overflow-hidden rounded-xl border border-solid border-[#dde1e7] bg-white p-2; }
+.uc16-pratinjau img, .uc16-pratinjau object { @apply block max-h-64 w-full rounded-lg bg-[#f3f4f6] object-contain; }
+.uc16-pratinjau object { @apply h-64; }
+.uc16-pratinjau figcaption { @apply text-[11px] text-[#6b7280]; }
+.uc16-pdf { @apply grid h-full place-items-center text-xs font-semibold text-[#073a75]; }

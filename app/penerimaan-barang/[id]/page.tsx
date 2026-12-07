@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { cekPetugas } from '../../verifikasi-klaim/repository';
 import type { AksesPetugas } from '../../verifikasi-klaim/types';
-import { ambilPenerimaan, gantiPos, waktuWIB } from '../repository';
+import { ambilPenerimaan, gantiPos, tolakPenerimaan as tolakPenerimaanRepo, waktuWIB } from '../repository';
 import type { DataPenerimaan } from '../types';
 import '../penerimaan-barang.css';
 
@@ -19,6 +19,7 @@ export default function PenerimaanBarang() {
   const [pos, setPos] = useState('');
   const [pesan, setPesan] = useState<{ nada: 'galat' | 'berhasil'; teks: string } | null>(null);
   const [konfirmasiTolak, setKonfirmasiTolak] = useState(false);
+  const [alasanTolak, setAlasanTolak] = useState('');
   const [proses, setProses] = useState(false);
 
   async function muat() {
@@ -47,8 +48,12 @@ export default function PenerimaanBarang() {
   }
 
   // Alternate 2: Barang fisik tidak cocok. Status Laporan tetap Menunggu Penyerahan.
-  function tolakPenerimaan() {
-    router.push(`/petugas?penerimaan=ditolak&nomor=${encodeURIComponent(laporan?.nomor_laporan ?? '')}`);
+  async function tolakPenerimaan() {
+    if (!laporan || proses) return;
+    setProses(true); setPesan(null);
+    const galat = await tolakPenerimaanRepo(laporan.id, alasanTolak);
+    if (galat) { setProses(false); setPesan({ nada: 'galat', teks: galat }); return; }
+    router.push(`/petugas?penerimaan=ditolak&nomor=${encodeURIComponent(laporan.nomor_laporan)}`);
   }
 
   const posBerbeda = !!laporan && !!pos && pos !== laporan.id_pos_drop_off;
@@ -98,8 +103,11 @@ export default function PenerimaanBarang() {
             ? <button type="button" className="uc11-tombol-bahaya" onClick={() => setKonfirmasiTolak(true)}>Tolak Penerimaan</button>
             : <div className="uc11-kartu">
                 <p className="uc11-peringatan">Tolak penerimaan karena Barang fisik tidak cocok dengan Laporan Temuan? Status laporan tetap Menunggu Penyerahan.</p>
-                <button type="button" className="uc11-tombol-bahaya" onClick={tolakPenerimaan}>Ya, Tolak Penerimaan</button>
-                <button type="button" className="uc11-tombol-garis" onClick={() => setKonfirmasiTolak(false)}>Batal</button>
+                <label className="uc11-label">Alasan penolakan <span className="font-normal text-[#6b7280]">(opsional)</span>
+                  <textarea rows={2} maxLength={300} value={alasanTolak} onChange={(e) => setAlasanTolak(e.target.value)} placeholder="Contoh: Barang fisik berbeda dengan foto" disabled={proses} />
+                </label>
+                <button type="button" className="uc11-tombol-bahaya" onClick={tolakPenerimaan} disabled={proses}>{proses ? 'Menyimpan...' : 'Tolak Penerimaan'}</button>
+                <button type="button" className="uc11-tombol-garis" onClick={() => { setKonfirmasiTolak(false); setAlasanTolak(''); }} disabled={proses}>Batal</button>
               </div>}
         </div>}
       </>}
