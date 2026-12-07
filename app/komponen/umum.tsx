@@ -22,7 +22,7 @@ const TAB_PETUGAS: { label: 'Beranda' | 'Pekerjaan' | 'Barang' | 'Profil'; href:
 function BarBawah({ daftar, aktif, label }: { daftar: { label: string; href: string; ikon: string }[]; aktif: string; label: string }) {
   return <nav className="sticky bottom-0 z-30 flex h-[72px] shrink-0 border-t border-[#dde1e7] bg-white" aria-label={label}>
     {daftar.map(tab => <Link key={tab.label} href={tab.href} className={'flex flex-1 flex-col items-center justify-center gap-[5px] text-[11px] no-underline ' + (tab.label === aktif ? 'border-t-2 border-[#073a75] font-semibold text-[#073a75]' : 'text-gray-500')} aria-current={tab.label === aktif ? 'page' : undefined}>
->      <img className="h-[19px] w-[19px]" src={tab.ikon} alt="" />
+      <img className="h-[19px] w-[19px]" src={tab.ikon} alt="" />
       <span>{tab.label}</span>
     </Link>)}
   </nav>;
