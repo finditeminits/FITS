@@ -3,6 +3,7 @@ import { SapaanBeranda } from './komponen/sapaan-beranda';
 import { Bertahap, KartuTautan, Muncul } from './komponen/gerak';
 import { LoncengNotifikasi } from './notifikasi/LoncengNotifikasi';
 import './home.css';
+import logo from './logo.png';
 
 const recentFinds = [
   { name: 'Dompet kulit coklat', location: 'DSI Lantai 2', date: '18 Sep 2026', image: '/uc12/4e0f2.png' },
@@ -20,7 +21,7 @@ const navigation = [
 export default function Home() {
   return <main className="home-phone">
     <header className="home-header">
-      <Link className="home-brand" href="/" aria-label="FITS Beranda">FITS</Link>
+      <Link className="home-brand" href="/" aria-label="FITS Beranda"><img src={logo.src} alt="" width={48} height={48} /></Link>
       <div className="home-tools">
         <LoncengNotifikasi />
         <Link href="/profil" aria-label="Profil" className="home-profile"><img src="/icons/5c528.svg" alt="" /></Link>

@@ -10,9 +10,8 @@
     justify-between;
 }
 
-.home-brand {
-  @apply text-[#fff] no-underline text-[20px];
-  @apply font-[750];
+.home-brand img {
+  @apply block w-[48px] h-[48px] rounded-[12px];
 }
 
 .home-tools {
