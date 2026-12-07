@@ -47,7 +47,17 @@ export function periksaSandiBaru(isian: IsianSandiBaru): GalatSandiBaru {
   return galat;
 }
 
-const TAUTAN_TIDAK_BERLAKU = 'Tautan pemulihan tidak berlaku lagi. Minta tautan baru.';
+// Hasil menekan Simpan di Halaman Reset Kata Sandi. Tautan yang kedaluwarsa atau sudah terpakai saat
+// Simpan ditangani sama dengan alternate 4: kembali ke Halaman Lupa Kata Sandi.
+export type HasilSimpanSandi = { jenis: 'tersimpan' } | { jenis: 'tautan-tidak-berlaku' } | { jenis: 'galat'; pesan: string };
+
+export function bacaHasilSimpan(sesiSiap: boolean, error: { code?: string; message: string } | null): HasilSimpanSandi {
+  if (!sesiSiap) return { jenis: 'tautan-tidak-berlaku' };
+  if (!error) return { jenis: 'tersimpan' };
+  if (error.code === 'same_password') return { jenis: 'galat', pesan: 'Kata sandi baru harus berbeda dari kata sandi lama.' };
+  if (/session|expired|invalid/i.test(error.message)) return { jenis: 'tautan-tidak-berlaku' };
+  return { jenis: 'galat', pesan: 'Kata sandi belum tersimpan: ' + error.message };
+}
 
 export function bacaTokenPemulihan(alamat: URL) {
   const parameter = new URLSearchParams(alamat.hash.slice(1));
@@ -70,16 +80,12 @@ export function mulaiPemulihan() {
   const siap = klien.auth.setSession(token).then(({ data, error }) => !error && !!data.session, () => false);
   return {
     siap,
-    async simpan(isian: IsianSandiBaru): Promise<string | null> {
-      if (!(await siap)) return TAUTAN_TIDAK_BERLAKU;
+    async simpan(isian: IsianSandiBaru): Promise<HasilSimpanSandi> {
+      if (!(await siap)) return bacaHasilSimpan(false, null);
       const { error } = await klien.auth.updateUser({ password: isian.kataSandi });
-      if (error) {
-        if (error.code === 'same_password') return 'Kata sandi baru harus berbeda dari kata sandi lama.';
-        if (/session|expired|invalid/i.test(error.message)) return TAUTAN_TIDAK_BERLAKU;
-        return 'Kata sandi belum tersimpan: ' + error.message;
-      }
-      await klien.auth.signOut();
-      return null;
+      const hasil = bacaHasilSimpan(true, error);
+      if (hasil.jenis === 'tersimpan') await klien.auth.signOut();
+      return hasil;
     },
   };
 }

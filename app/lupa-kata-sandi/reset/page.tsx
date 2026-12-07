@@ -44,8 +44,9 @@ export default function ResetKataSandi() {
     setGalat(galatIsian);
     if (Object.keys(galatIsian).length) return;
     setProses(true);
-    const galatSimpan = await pemulihan.current.simpan(isian);
-    if (galatSimpan) { setProses(false); setPesan(galatSimpan); return; }
+    const hasil = await pemulihan.current.simpan(isian);
+    if (hasil.jenis === 'tautan-tidak-berlaku') { router.replace('/lupa-kata-sandi?tautan=tidak-berlaku'); return; }
+    if (hasil.jenis === 'galat') { setProses(false); setPesan(hasil.pesan); return; }
     router.replace('/masuk?sandi=diubah');
   }
 
@@ -62,7 +63,7 @@ export default function ResetKataSandi() {
           <p>Kata sandi baru minimal 8 karakter dan harus diulang dengan sama.</p>
         </div>
         <form method="post" noValidate onSubmit={simpan} className="flex !flex-none flex-col gap-3 rounded-xl border border-[#dde1e7] bg-white p-5 [&_label]:flex [&_label]:flex-col [&_label]:gap-1.5 [&_label]:text-[13px] [&_label]:font-semibold [&_input]:box-border [&_input]:!h-11 [&_input]:w-full [&_input]:!rounded-lg [&_input]:border [&_input]:!border-[#dde1e7] [&_input]:!px-3 [&_input]:!pr-10 [&_input]:!text-[13px] [&_input]:font-normal [&_small]:text-[11px] [&_small]:font-normal [&_small]:text-red-700">
-          {pesan && <p className="m-0 rounded-lg bg-red-50 px-3 py-2.5 text-xs text-red-700" role="alert">{pesan} {/tautan/i.test(pesan) && <Link className="font-bold text-[#073a75]" href="/lupa-kata-sandi">Minta tautan baru</Link>}</p>}
+          {pesan && <p className="m-0 rounded-lg bg-red-50 px-3 py-2.5 text-xs text-red-700" role="alert">{pesan}</p>}
           {KOLOM.map((k) => <label key={k.nama} className={galat[k.nama] ? '[&_input]:!border-red-600 [&_input]:!bg-red-50' : ''}>
             <span>{k.label} <span className="text-red-600">*</span></span>
             <span className="relative block [&_button]:absolute [&_button]:top-3 [&_button]:right-2.5 [&_button]:cursor-pointer [&_button]:border-0 [&_button]:bg-transparent [&_button]:p-0 [&_img]:block [&_img]:h-5 [&_img]:w-5">

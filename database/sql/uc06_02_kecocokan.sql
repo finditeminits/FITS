@@ -12,9 +12,26 @@ revoke all on public.kecocokan_laporan from anon, authenticated;
 create index if not exists kecocokan_laporan_temuan_idx
   on public.kecocokan_laporan (id_laporan_temuan);
 
+-- Class diagram Kecocokan.dibuatOleh: pihak yang menautkan pasangan, Pemilik lewat UC-05 atau
+-- Penemu lewat UC-07. Pasangan lama diisi dari laporan yang dibuat belakangan, karena pasangan
+-- selalu disimpan bersama laporan yang baru dibuat.
+alter table public.kecocokan_laporan add column if not exists dibuat_oleh text
+  check (dibuat_oleh in ('Pemilik', 'Penemu'));
+update public.kecocokan_laporan kl
+  set dibuat_oleh = case when lk.created_at >= lt.created_at then 'Pemilik' else 'Penemu' end
+  from public.laporan_kehilangan lk, public.laporan_temuan lt
+  where kl.dibuat_oleh is null and lk.id = kl.id_laporan_kehilangan and lt.id = kl.id_laporan_temuan;
+alter table public.kecocokan_laporan alter column dibuat_oleh set not null;
+
+-- p_barang_tipe di akhir dengan default '' supaya aplikasi lama tetap bisa menyimpan selama deploy.
+-- Versi tanpa tipe di-drop agar panggilan tidak ambigu.
+drop function if exists public.simpan_kehilangan_cocok_uc05(uuid, text, text, text, text, text[], date, text);
+drop function if exists public.simpan_temuan_cocok_uc07(uuid, text, text, text, text, text, date, text, text[], text[]);
+
 create or replace function public.simpan_kehilangan_cocok_uc05(
   p_id_temuan uuid, p_barang_nama text, p_barang_kategori text, p_deskripsi text,
-  p_barang_merek text, p_lokasi text[], p_tanggal date, p_foto_path text
+  p_barang_merek text, p_lokasi text[], p_tanggal date, p_foto_path text,
+  p_barang_tipe text default ''
 )
 returns text
 language plpgsql security definer set search_path = ''
@@ -38,13 +55,15 @@ begin
   end if;
 
   insert into public.laporan_kehilangan (
-    id_pembuat, barang_nama, barang_kategori, deskripsi, barang_merek,
+    id_pembuat, barang_nama, barang_kategori, deskripsi, barang_merek, barang_tipe,
     lokasi_dilewati, tanggal_kehilangan, foto_barang
   ) values (
-    v_user, trim(p_barang_nama), p_barang_kategori, trim(p_deskripsi), coalesce(p_barang_merek, ''),
+    v_user, trim(p_barang_nama), p_barang_kategori, trim(p_deskripsi),
+    trim(coalesce(p_barang_merek, '')), trim(coalesce(p_barang_tipe, '')),
     p_lokasi, p_tanggal, p_foto_path
   ) returning id, nomor_laporan into v_id, v_nomor;
-  insert into public.kecocokan_laporan (id_laporan_kehilangan, id_laporan_temuan) values (v_id, p_id_temuan);
+  insert into public.kecocokan_laporan (id_laporan_kehilangan, id_laporan_temuan, dibuat_oleh)
+    values (v_id, p_id_temuan, 'Pemilik');
   return v_nomor;
 end;
 $$;
@@ -52,7 +71,8 @@ $$;
 create or replace function public.simpan_temuan_cocok_uc07(
   p_id_kehilangan uuid, p_barang_nama text, p_barang_kategori text, p_deskripsi text,
   p_barang_merek text, p_lokasi text, p_tanggal_penemuan date,
-  p_foto_path text, p_pertanyaan text[], p_jawaban text[]
+  p_foto_path text, p_pertanyaan text[], p_jawaban text[],
+  p_barang_tipe text default ''
 )
 returns table(id uuid, nomor_laporan text, pos_nama text, batas_penyerahan timestamptz)
 language plpgsql security definer set search_path = ''
@@ -72,10 +92,10 @@ begin
 
   select * into strict v_laporan from public.buat_laporan_temuan_uc07(
     p_barang_nama, p_barang_kategori, p_deskripsi, p_barang_merek, p_lokasi,
-    p_tanggal_penemuan, p_foto_path, p_pertanyaan, p_jawaban
+    p_tanggal_penemuan, p_foto_path, p_pertanyaan, p_jawaban, p_barang_tipe
   );
-  insert into public.kecocokan_laporan (id_laporan_kehilangan, id_laporan_temuan)
-    values (p_id_kehilangan, v_laporan.id);
+  insert into public.kecocokan_laporan (id_laporan_kehilangan, id_laporan_temuan, dibuat_oleh)
+    values (p_id_kehilangan, v_laporan.id, 'Penemu');
   perform public.buat_notifikasi(v_pemilik, 'Kecocokan Baru',
     'Ada laporan temuan yang serupa dengan laporan kehilanganmu. Barang masih menunggu penyerahan ke pos.',
     p_id_kehilangan, v_laporan.id, null);
@@ -83,10 +103,10 @@ begin
 end;
 $$;
 
-revoke all on function public.simpan_kehilangan_cocok_uc05(uuid,text,text,text,text,text[],date,text) from public, anon;
-revoke all on function public.simpan_temuan_cocok_uc07(uuid,text,text,text,text,text,date,text,text[],text[]) from public, anon;
-grant execute on function public.simpan_kehilangan_cocok_uc05(uuid,text,text,text,text,text[],date,text) to authenticated;
-grant execute on function public.simpan_temuan_cocok_uc07(uuid,text,text,text,text,text,date,text,text[],text[]) to authenticated;
+revoke all on function public.simpan_kehilangan_cocok_uc05(uuid,text,text,text,text,text[],date,text,text) from public, anon;
+revoke all on function public.simpan_temuan_cocok_uc07(uuid,text,text,text,text,text,date,text,text[],text[],text) from public, anon;
+grant execute on function public.simpan_kehilangan_cocok_uc05(uuid,text,text,text,text,text[],date,text,text) to authenticated;
+grant execute on function public.simpan_temuan_cocok_uc07(uuid,text,text,text,text,text,date,text,text[],text[],text) to authenticated;
 
 -- Pemilik setiap laporan hanya membaca pasangan yang tercatat pada laporannya sendiri.
 create or replace function public.ambil_laporan_terkait_uc08(p_jenis text, p_id uuid)

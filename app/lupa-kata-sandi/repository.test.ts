@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bacaTokenPemulihan, periksaEmail, periksaSandiBaru } from './repository';
+import { bacaHasilSimpan, bacaTokenPemulihan, periksaEmail, periksaSandiBaru } from './repository';
 
 describe('UC-03 Memulihkan Kata Sandi', () => {
   it('hanya membaca token pemulihan yang lengkap dan menolak tautan kedaluwarsa', () => {
@@ -26,5 +26,21 @@ describe('UC-03 Memulihkan Kata Sandi', () => {
     expect(periksaSandiBaru({ kataSandi: 'pendek', ulangan: 'pendek' }).kataSandi).toMatch(/minimal/);
     expect(periksaSandiBaru({ kataSandi: 'rahasia123', ulangan: 'rahasia124' }).ulangan).toBe('Ulangan kata sandi harus sama.');
     expect(periksaSandiBaru({ kataSandi: 'rahasia123', ulangan: 'rahasia123' })).toEqual({});
+  });
+});
+
+describe('UC-03 hasil menyimpan kata sandi baru', () => {
+  it('tautan yang kedaluwarsa saat Simpan diperlakukan sama dengan alternate 4', () => {
+    expect(bacaHasilSimpan(false, null)).toEqual({ jenis: 'tautan-tidak-berlaku' });
+    expect(bacaHasilSimpan(true, { message: 'JWT expired' })).toEqual({ jenis: 'tautan-tidak-berlaku' });
+    expect(bacaHasilSimpan(true, { message: 'Auth session missing!' })).toEqual({ jenis: 'tautan-tidak-berlaku' });
+  });
+
+  it('galat lain tetap ditampilkan di Halaman Reset Kata Sandi', () => {
+    expect(bacaHasilSimpan(true, { code: 'same_password', message: 'New password should be different' }))
+      .toEqual({ jenis: 'galat', pesan: 'Kata sandi baru harus berbeda dari kata sandi lama.' });
+    expect(bacaHasilSimpan(true, { message: 'Password is too weak' }))
+      .toEqual({ jenis: 'galat', pesan: 'Kata sandi belum tersimpan: Password is too weak' });
+    expect(bacaHasilSimpan(true, null)).toEqual({ jenis: 'tersimpan' });
   });
 });

@@ -26,7 +26,7 @@ export default function Home() {
   const [location, setLocation] = useState('');
   const [customLocation, setCustomLocation] = useState('');
   const [locations, setLocations] = useState<string[]>([]);
-  const [report, setReport] = useState({ barang: '', deskripsi: '', tanggal: '', merek: '' });
+  const [report, setReport] = useState({ barang: '', deskripsi: '', tanggal: '', merek: '', tipe: '' });
   const [saving, setSaving] = useState(false);
   const [nomorLaporan, setNomorLaporan] = useState('');
   const lokasiBaru = (location === LOKASI_LAIN ? customLocation : location).trim();
@@ -57,7 +57,7 @@ export default function Home() {
       const galatData = validasiDataHilang({ barang, deskripsi });
       setGalat(galatData);
       if (Object.keys(galatData).length) { setNotice(''); return; }
-      setReport({ barang, deskripsi, tanggal: String(data.get('tanggal') || ''), merek: String(data.get('merek') || '').trim() });
+      setReport({ barang, deskripsi, tanggal: String(data.get('tanggal') || ''), merek: String(data.get('merek') || '').trim(), tipe: String(data.get('tipe') || '').trim() });
       setStep(2); setNotice(''); setGalat({}); return;
     }
     if (step === 2) {
@@ -90,7 +90,7 @@ export default function Home() {
     if (idTemuan) {
       const { data: nomor, error } = await supabase.rpc('simpan_kehilangan_cocok_uc05', {
         p_id_temuan: idTemuan, p_barang_nama: report.barang, p_barang_kategori: category,
-        p_deskripsi: report.deskripsi, p_barang_merek: report.merek,
+        p_deskripsi: report.deskripsi, p_barang_merek: report.merek, p_barang_tipe: report.tipe,
         p_lokasi: locations, p_tanggal: report.tanggal || null, p_foto_path: photoPath,
       });
       if (error || !nomor) { gagalSimpan('Kecocokan belum tersimpan. Periksa data, lalu kirim ulang laporan.'); return; }
@@ -99,7 +99,7 @@ export default function Home() {
       return;
     }
     const { data, error } = await supabase.from('laporan_kehilangan').insert({
-      id_pembuat: user.id, barang_nama: report.barang, barang_merek: report.merek,
+      id_pembuat: user.id, barang_nama: report.barang, barang_merek: report.merek, barang_tipe: report.tipe,
       barang_kategori: category, deskripsi: report.deskripsi,
       lokasi_dilewati: locations, tanggal_kehilangan: report.tanggal || null, foto_barang: photoPath,
     }).select('nomor_laporan').single();
@@ -127,7 +127,8 @@ export default function Home() {
         <label>Nama Barang <i>*</i><input name="barang" placeholder="Contoh: Dompet kulit coklat" aria-invalid={galat.barang ? true : undefined} aria-describedby={galat.barang ? 'galat-barang' : undefined} onInput={() => hapusGalat('barang')} /><PesanGalat id="galat-barang" pesan={galat.barang} /></label>
         <KategoriPelaporan nilai={category} ubah={setCategory} />
         <label>Deskripsi Barang <i>*</i><textarea name="deskripsi" placeholder="Jelaskan ciri barang yang hilang" aria-invalid={galat.deskripsi ? true : undefined} aria-describedby={galat.deskripsi ? 'galat-deskripsi' : undefined} onInput={() => hapusGalat('deskripsi')} /><PesanGalat id="galat-deskripsi" pesan={galat.deskripsi} /></label>
-        <label>Merek dan tipe <span className="report-optional">(opsional)</span><input name="merek" /><small>Informasi ini tidak ditampilkan ke publik.</small></label>
+        <label>Merek <span className="report-optional">(opsional)</span><input name="merek" /></label>
+        <label>Tipe <span className="report-optional">(opsional)</span><input name="tipe" /><small>Merek dan tipe tidak ditampilkan ke publik.</small></label>
         <label>Tanggal kehilangan<input type="date" name="tanggal" /></label>
         <FotoPelaporan id="lost-photo" foto={photo} ubah={pilihFoto} />
       </div>

@@ -19,6 +19,7 @@ export default function LaporTemuan() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [brand, setBrand] = useState('');
+  const [tipe, setTipe] = useState('');
   const [date, setDate] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
   const [location, setLocation] = useState('');
@@ -74,7 +75,7 @@ export default function LaporTemuan() {
     if (!path) { gagalSimpan('Foto belum berhasil diunggah. Coba kirim ulang laporan.'); return; }
     const argumen = {
       p_barang_nama: name, p_barang_kategori: category, p_deskripsi: description,
-      p_barang_merek: brand, p_lokasi: location, p_tanggal_penemuan: date || null,
+      p_barang_merek: brand, p_barang_tipe: tipe, p_lokasi: location, p_tanggal_penemuan: date || null,
       p_foto_path: path, p_pertanyaan: questions, p_jawaban: answers,
     };
     const { data, error } = await (idKehilangan
@@ -132,7 +133,8 @@ export default function LaporTemuan() {
           <label>Nama barang <i>*</i><input value={name} onChange={e => { setName(e.target.value); hapusGalat('nama'); }} placeholder="Contoh: Dompet kulit coklat" aria-invalid={galat.nama ? true : undefined} aria-describedby={galat.nama ? 'galat-nama' : undefined} /><PesanGalat id="galat-nama" pesan={galat.nama} /></label>
           <KategoriPelaporan nilai={category} ubah={nilai => { setCategory(nilai); hapusGalat('kategori'); }} galat={galat.kategori} />
           <label>Deskripsi barang<textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Jelaskan ciri barang yang kamu temukan" /></label>
-          <label>Merek dan tipe <span className="report-optional">(opsional)</span><input value={brand} onChange={e => setBrand(e.target.value)} /><small>Informasi ini tidak ditampilkan ke publik.</small></label>
+          <label>Merek <span className="report-optional">(opsional)</span><input value={brand} onChange={e => setBrand(e.target.value)} /></label>
+          <label>Tipe <span className="report-optional">(opsional)</span><input value={tipe} onChange={e => setTipe(e.target.value)} /><small>Merek dan tipe tidak ditampilkan ke publik.</small></label>
           <FotoPelaporan id="found-photo" foto={photo} ubah={pilihFoto} wajib galat={galat.foto} />
           <label>Tanggal penemuan <i>*</i><input type="date" value={date} onChange={e => { setDate(e.target.value); hapusGalat('tanggal'); }} aria-invalid={galat.tanggal ? true : undefined} aria-describedby={galat.tanggal ? 'galat-tanggal' : undefined} /><PesanGalat id="galat-tanggal" pesan={galat.tanggal} /></label>
         </>}

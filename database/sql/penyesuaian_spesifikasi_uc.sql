@@ -7,7 +7,8 @@
 --
 -- Isi:
 --   A. Keamanan: v_pertanyaan_publik hanya boleh dibaca (sebelumnya anon bisa UPDATE/DELETE lewat view).
---   B. UC-07: Pos Drop-off terdekat dihitung dari koordinat lokasi penemuan.
+--   B. UC-07: Pos Drop-off terdekat dihitung dari koordinat lokasi penemuan; merek dan tipe Barang
+--      disimpan terpisah sesuai class diagram Barang(nama, merek, tipe).
 --   C. UC-05/06: Barang serupa ikut menampilkan temuan Menunggu Penyerahan dan mengembalikan foto.
 --   D. UC-06: pengguna masuk boleh melihat foto laporan pasangan yang masih berjalan (ditampilkan terpotong).
 --   E. UC-09/10: notifikasi saat laporan kehilangan berubah menjadi Kadaluarsa.
@@ -65,9 +66,13 @@ $$;
 revoke all on function public.foto_acak_milik_saya(text, text) from public, anon;
 grant execute on function public.foto_acak_milik_saya(text, text) to authenticated;
 
+-- p_barang_tipe di akhir dengan default '' supaya aplikasi lama yang belum mengirimnya tetap bisa
+-- menyimpan selama deploy. Versi tanpa tipe di-drop agar panggilan tidak ambigu.
+drop function if exists public.buat_laporan_temuan_uc07(text, text, text, text, text, date, text, text[], text[]);
 create or replace function public.buat_laporan_temuan_uc07(
   p_barang_nama text, p_barang_kategori text, p_deskripsi text, p_barang_merek text, p_lokasi text,
-  p_tanggal_penemuan date, p_foto_path text, p_pertanyaan text[], p_jawaban text[]
+  p_tanggal_penemuan date, p_foto_path text, p_pertanyaan text[], p_jawaban text[],
+  p_barang_tipe text default ''
 )
 returns table (id uuid, nomor_laporan text, pos_nama text, batas_penyerahan timestamptz)
 language plpgsql
@@ -114,11 +119,11 @@ begin
   if v_pos_id is null then raise exception 'Pos Drop-off belum tersedia'; end if;
 
   insert into public.laporan_temuan (
-    id, nomor_laporan, id_pembuat, barang_nama, barang_merek, barang_kategori,
+    id, nomor_laporan, id_pembuat, barang_nama, barang_merek, barang_tipe, barang_kategori,
     deskripsi, lokasi, tanggal_penemuan, foto_barang, status_laporan,
     id_pos_drop_off, batas_penyerahan
   ) values (
-    v_id, v_nomor, v_user, trim(p_barang_nama), coalesce(p_barang_merek, ''),
+    v_id, v_nomor, v_user, trim(p_barang_nama), trim(coalesce(p_barang_merek, '')), trim(coalesce(p_barang_tipe, '')),
     p_barang_kategori, coalesce(p_deskripsi, ''), p_lokasi, p_tanggal_penemuan,
     p_foto_path, 'Menunggu Penyerahan', v_pos_id, v_batas
   );
@@ -129,6 +134,8 @@ begin
   return query select v_id, v_nomor, v_pos_nama, v_batas;
 end;
 $$;
+revoke all on function public.buat_laporan_temuan_uc07(text, text, text, text, text, date, text, text[], text[], text) from public, anon;
+grant execute on function public.buat_laporan_temuan_uc07(text, text, text, text, text, date, text, text[], text[], text) to authenticated;
 
 -- C. UC-05/06 Barang serupa ----------------------------------------------------------------------
 -- Tipe kembalian bertambah kolom foto_potongan, jadi fungsi harus di-drop dulu. Pemanggilnya

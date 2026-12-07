@@ -70,7 +70,7 @@ function Login() {
   }
 
   return <main className="view-phone login-page">
-    <header className="view-header"><Link href="/" aria-label="Kembali"><img src="/uc02/5ce6a.svg" alt="" /></Link><h1>Masuk ke Akun FITS</h1></header>
+    <header className="view-header"><h1>Masuk ke Akun FITS</h1></header>
     <section className="login-content"><div className="login-intro"><img className="fits-logo" src={logo.src} alt="Logo FITS" width={96} height={96} /><h2>Selamat Datang di FITS</h2><p>Masuk untuk menemukan atau melaporkan barang di lingkungan ITS.</p></div>
       <form method="post" className="login-card" onSubmit={submit} noValidate>
         {pesan && <p className={'login-message ' + (pesan.nada === 'galat' ? 'rounded-lg bg-red-50 px-3 py-2.5 !text-red-700' : 'rounded-lg bg-[#edf3fa] px-3 py-2.5')} role={pesan.nada === 'galat' ? 'alert' : 'status'}>{pesan.teks}</p>}

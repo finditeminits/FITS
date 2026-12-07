@@ -48,10 +48,10 @@ Jalankan berurutan di SQL Editor, satu file untuk satu kali Run. Semua file aman
 | 3 | `integrasi_klaim_uc14.sql` | Nomor Pengajuan Klaim mulai 0001 setiap hari dan tidak terpotong |
 | 4 | `integrasi_foto_publik_uc12.sql` | View publik tidak menampilkan Laporan Temuan berstatus Batal dan tidak mengirim path foto lama yang memuat id akun |
 | 5 | `uc09_02_push_perangkat.sql` | Aman dijalankan ulang; jadwal push langsung memakai JWT; di komputer bersama, status dan kepemilikan notifikasi perangkat mengikuti akun yang sedang masuk |
-| 6 | `penyesuaian_spesifikasi_uc.sql` (jalankan ulang) | Klaim lain ditolak setelah satu klaim Cocok; Petugas tidak dapat memverifikasi klaimnya sendiri; pertanyaan Dihapus tidak tampil di Halaman Verifikasi Klaim; Foto Barang disimpan dengan nama acak tanpa id akun dan Barang Serupa hanya bisa membaca potongan fotonya; Petugas mencocokkan NRP pada KTM, bukan nama |
+| 6 | `penyesuaian_spesifikasi_uc.sql` (jalankan ulang) | Klaim lain ditolak setelah satu klaim Cocok; Petugas tidak dapat memverifikasi klaimnya sendiri; pertanyaan Dihapus tidak tampil di Halaman Verifikasi Klaim; Foto Barang disimpan dengan nama acak tanpa id akun dan Barang Serupa hanya bisa membaca potongan fotonya; Petugas mencocokkan NRP pada KTM, bukan nama; merek dan tipe Barang Lapor Temuan disimpan terpisah |
 | 7 | `uc16_02_pembaruan_status.sql` (jalankan ulang) | Petugas tidak dapat menyerahkan barang dari klaimnya sendiri; setelah serah terima, Laporan Kehilangan pemilik yang tertaut ke barang itu menjadi Selesai; angka Klaim Terverifikasi hanya menghitung barang yang menunggu serah terima; nama Petugas dan Riwayat Status untuk Halaman Petugas |
 | 8 | `uc11_02_penerimaan_barang.sql` (jalankan ulang) | Laporan lama Menunggu Penyerahan dengan pertanyaan Aktif dikembalikan ke Draf agar bisa diterima Petugas |
-| 9 | `uc06_02_kecocokan.sql` (jalankan ulang) | Laporan Kehilangan yang langsung dicocokkan menerima foto bernama acak beserta potongannya |
+| 9 | `uc06_02_kecocokan.sql` (jalankan ulang) | Laporan Kehilangan yang langsung dicocokkan menerima foto bernama acak beserta potongannya; merek dan tipe disimpan terpisah; Kecocokan mencatat `dibuat_oleh` (Pemilik atau Penemu), pasangan lama diisi otomatis |
 
 Nomor 3 juga menolak klaim dari akun Petugas dan klaim dengan lebih dari 5 Bukti Pendukung.
 
