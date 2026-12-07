@@ -4,17 +4,17 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from './supabase';
+import { formatTanggal } from '../lib/fits/laporan-temuan';
+import { ambilRepositori } from '../lib/fits/repositori';
+import type { InfoPublik } from '../lib/fits/tipe';
+import { LencanaStatus } from './komponen/umum';
 import { SapaanBeranda } from './komponen/sapaan-beranda';
 import { Bertahap, KartuTautan, Muncul } from './komponen/gerak';
 import { LoncengNotifikasi } from './notifikasi/LoncengNotifikasi';
 import './home.css';
 import logo from './logo.png';
 
-const recentFinds = [
-  { name: 'Dompet kulit coklat', location: 'DSI Lantai 2', date: '18 Sep 2026', image: '/uc12/4e0f2.png' },
-  { name: 'Kunci motor', location: 'Parkiran DSI', date: '18 Sep 2026', image: '/uc12/f88cc.png' },
-  { name: 'Laptop abu-abu', location: 'Perpustakaan', date: '17 Sep 2026', image: '/uc12/7eb19.png' },
-];
+const JUMLAH_TERBARU = 3;
 
 const navigation = [
   { label: 'Beranda', href: '/', icon: '/icons/c9713.svg', active: true },
@@ -40,6 +40,18 @@ export default function Home() {
   useEffect(() => {
     if (sesi === 'kosong') router.replace('/masuk');
   }, [sesi, router]);
+
+  // undefined = masih memuat, null = gagal dimuat
+  const [temuan, setTemuan] = useState<InfoPublik[] | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (sesi !== 'masuk') return;
+    let aktif = true;
+    void (async () => ambilRepositori().ambilTemuanTerbaru(JUMLAH_TERBARU))()
+      .then(daftar => { if (aktif) setTemuan(daftar); })
+      .catch(() => { if (aktif) setTemuan(null); });
+    return () => { aktif = false; };
+  }, [sesi]);
 
   if (sesi !== 'masuk') return <main className="home-phone"><p className="home-content" role="status">Memuat...</p></main>;
 
@@ -67,13 +79,15 @@ export default function Home() {
       </Bertahap>
 
       <Muncul jeda={0.25} className="home-section-heading"><h2>Barang Temuan Terbaru</h2><Link href="/barang-temuan">Lihat Semua</Link></Muncul>
-      <Bertahap className="home-recent-list">
-        {recentFinds.map(item => <KartuTautan className="home-find-card" href="/barang-temuan" key={item.name} angkat={2}>
-          <img src={item.image} alt={item.name} />
-          <span className="find-copy"><strong>{item.name}</strong><span>{item.location}</span><small>{item.date}</small></span>
-          <span className="find-status">Tersedia</span>
+      {temuan?.length ? <Bertahap className="home-recent-list">
+        {temuan.map(item => <KartuTautan className="home-find-card" href={`/barang-temuan/${item.id}`} key={item.id} angkat={2}>
+          <img src={item.fotoBarang} alt={item.namaBarang} />
+          <span className="find-copy"><strong>{item.namaBarang}</strong><span>{item.lokasi}</span><small>{formatTanggal(item.tanggalPenemuan)}</small></span>
+          <span className="find-status"><LencanaStatus status={item.statusLaporan} /></span>
         </KartuTautan>)}
-      </Bertahap>
+      </Bertahap> : <p className="home-recent-empty" role={temuan === null ? 'alert' : 'status'}>
+        {temuan === undefined ? 'Memuat barang temuan...' : temuan === null ? 'Barang temuan belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.' : 'Belum ada barang temuan yang dilaporkan.'}
+      </p>}
     </section>
 
     <nav className="home-nav" aria-label="Navigasi utama">

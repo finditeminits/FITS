@@ -1,11 +1,7 @@
 'use client';
 
-import { ambilKlienSupabase } from '../../lib/supabase/klien';
-
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { periksaPengajuanKlaim } from '../../lib/fits/klaim';
 import { formatTanggal, rentangTanggalCepat, tanggalHariIni } from '../../lib/fits/laporan-temuan';
 import { ambilRepositori } from '../../lib/fits/repositori';
 import type { InfoPublik, StatusLaporan } from '../../lib/fits/tipe';
@@ -55,7 +51,6 @@ const formatDate = (date: string) => formatTanggal(date);
 const isTidakTersedia = (status: StatusLaporan) => status === 'Selesai' || status === 'Diklaim';
 
 export default function BarangTemuan() {
-  const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
   const [kategori, setKategori] = useState<string[]>([]);
   const [lokasi, setLokasi] = useState<string[]>([]);
@@ -66,12 +61,6 @@ export default function BarangTemuan() {
   const [draft, setDraft] = useState<Filters>(emptyFilters);
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [newest, setNewest] = useState(true);
-
-  // null = list, terisi = Detail Barang. Verifikasi (UC-14) dan Status Klaim (UC-13) punya halaman sendiri.
-  const [selected, setSelected] = useState<Item | null>(null);
-
-  // UC-13 Alternate 1: pembuat laporan tidak dapat mengklaim
-  const [ditolakMilikSendiri, setDitolakMilikSendiri] = useState(false);
 
   useEffect(() => {
     let aktif = true;
@@ -133,261 +122,129 @@ export default function BarangTemuan() {
     activeChips.push({ label: st, onRemove: () => setFilters(f => ({ ...f, statuses: f.statuses.filter(x => x !== st) })) });
   });
 
-  // Alur UC-13: Menekan tombol "Ajukan Klaim". Setiap tahap pindah halaman lewat URL.
-  async function handleAjukanKlaim() {
-    if (!selected) return;
-    const { data: { user } } = await ambilKlienSupabase().auth.getUser();
-    if (!user) { router.push(`/masuk?next=${encodeURIComponent(`/barang-temuan/${selected.id}`)}`); return; }
-    const repo = ambilRepositori();
-    const [laporan, klaimLama] = await Promise.all([repo.ambilLaporanPublik(selected.id), repo.cariKlaimDiajukan(selected.id)]);
-    if (!laporan) return;
-    const periksa = periksaPengajuanKlaim({ statusLaporan: laporan.info.statusLaporan, milikSendiri: laporan.milikSendiri, klaimLama });
-
-    // Alternate 1: Pembuat laporan tidak dapat mengklaim
-    if (periksa.hasil === 'milik-sendiri') {
-      setDitolakMilikSendiri(true);
-      return;
-    }
-
-    // Alternate 2: Sudah memiliki klaim Diajukan atas laporan ini
-    if (periksa.hasil === 'sudah-diajukan') {
-      router.push(`/status-klaim/${periksa.klaim.nomorPengajuanKlaim}?sudah=1`);
-      return;
-    }
-    if (periksa.hasil !== 'lanjut') return;
-
-    // Basic Flow: Masuk ke UC-14 (Mengisi Jawaban Verifikasi)
-    router.push(`/verifikasi-kepemilikan/${selected.id}`);
-  }
-
-  // Reset pilihan & kembali ke daftar
-  function resetKeDaftar() {
-    setSelected(null);
-    setDitolakMilikSendiri(false);
-  }
-
   return (
     <main className="view-phone temuan-page">
       {/* ========================================================
           1. HEADER
           ======================================================== */}
       <header className="view-header">
-        {selected ? (
-          <button
-            type="button"
-            className="back"
-            onClick={resetKeDaftar}
-            aria-label="Kembali"
-          >
-            <img src="/uc12/5ce6a.svg" alt="" />
-          </button>
-        ) : (
-          <Link href="/" aria-label="Kembali ke Beranda">
-            <img src="/uc12/5ce6a.svg" alt="" />
-          </Link>
-        )}
-        <h1>{selected ? 'Detail Barang' : 'Barang Temuan'}</h1>
+        <Link href="/" aria-label="Kembali ke Beranda">
+          <img src="/uc12/5ce6a.svg" alt="" />
+        </Link>
+        <h1>Barang Temuan</h1>
       </header>
 
       {/* ========================================================
-          2. KONTEN HALAMAN
+          2. KONTEN HALAMAN: Halaman Barang Temuan (UC-12)
+          Detail Barang dan Ajukan Klaim (UC-13) ada di /barang-temuan/[id].
           ======================================================== */}
-      {!selected ? (
-        /* --------------------------------------------------------
-           TAMPILAN: Halaman Barang Temuan (UC-12)
-           -------------------------------------------------------- */
-        <section className="temuan-content">
-          <div className="area-filter">
-            <div className="search-row">
-              <div className="search-box">
-                <img src="/uc12/b93aa.svg" alt="" />
-                <input
-                  value={query}
-                  onChange={e => setQuery(e.target.value)}
-                  placeholder="Cari barang..."
-                  aria-label="Cari barang"
-                />
-                {query && (
-                  <button type="button" className="hapus-cari" onClick={() => setQuery('')} aria-label="Hapus pencarian">
-                    ×
-                  </button>
-                )}
-              </div>
-              <button
-                type="button"
-                className={'filter-toggle' + (activeChips.length ? ' aktif' : '')}
-                aria-label={activeChips.length ? 'Buka filter (ada filter aktif)' : 'Buka filter'}
-                onClick={() => {
-                  setDraft(filters);
-                  setFilterOpen(true);
-                }}
-              >
-                <img src={activeChips.length ? '/uc12/filter-aktif.svg' : '/uc12/92e2c.svg'} alt="" />
-              </button>
+      <section className="temuan-content">
+        <div className="area-filter">
+          <div className="search-row">
+            <div className="search-box">
+              <img src="/uc12/b93aa.svg" alt="" />
+              <input
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                placeholder="Cari barang..."
+                aria-label="Cari barang"
+              />
+              {query && (
+                <button type="button" className="hapus-cari" onClick={() => setQuery('')} aria-label="Hapus pencarian">
+                  ×
+                </button>
+              )}
             </div>
-
-            {/* Chip Kriteria Aktif (UC-12 Alternate 2) */}
-            {activeChips.length > 0 && (
-              <div className="chip-aktif" aria-label="Kriteria aktif">
-                {activeChips.map((c, i) => (
-                  <button type="button" key={i} onClick={c.onRemove} aria-label={`Hapus ${c.label}`}>
-                    {c.label} <span aria-hidden="true">×</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="temuan-count">
-            <span>{memuat ? 'MEMUAT BARANG...' : `MENAMPILKAN ${visible.length} HASIL`}</span>
-            <button type="button" onClick={() => setNewest(!newest)}>
-              {newest ? 'Terbaru' : 'Terlama'}{' '}
-              <img src="/uc12/2636d.svg" alt="" className={newest ? '' : 'terbalik'} />
+            <button
+              type="button"
+              className={'filter-toggle' + (activeChips.length ? ' aktif' : '')}
+              aria-label={activeChips.length ? 'Buka filter (ada filter aktif)' : 'Buka filter'}
+              onClick={() => {
+                setDraft(filters);
+                setFilterOpen(true);
+              }}
+            >
+              <img src={activeChips.length ? '/uc12/filter-aktif.svg' : '/uc12/92e2c.svg'} alt="" />
             </button>
           </div>
 
-          {/* Daftar Barang atau Keadaan Kosong (UC-12 Alternate 3) */}
-          {memuat ? (
-            <div className="temuan-list" aria-busy="true" />
-          ) : galatMuat ? (
-            <div className="hasil-kosong" role="alert">
-              <div className="hasil-kosong-pesan">
-                <h2>Data Gagal Dimuat</h2>
-                <p>{galatMuat}</p>
-              </div>
-            </div>
-          ) : visible.length === 0 ? (
-            <div className="hasil-kosong">
-              <div className="hasil-kosong-ikon">
-                <img src="/uc12/paket-cari.svg" alt="" />
-              </div>
-              <div className="hasil-kosong-pesan">
-                <h2>Barang Tidak Ditemukan</h2>
-                <p>Belum ada barang temuan yang sesuai dengan pencarian atau filter kamu.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery('');
-                  setFilters(emptyFilters);
-                }}
-              >
-                Atur Ulang Filter
-              </button>
-            </div>
-          ) : (
-            <div className="temuan-list">
-              {visible.map(item => (
-                <article className="found-card" key={item.id}>
-                  <img className="found-photo" src={item.image} alt={item.name} />
-                  <div className="found-body">
-                    <div>
-                      <h2>{item.name}</h2>
-                      <p className="found-kategori">{item.category}</p>
-                      <strong>{item.location}</strong>
-                      <p>{formatDate(item.date)}</p>
-                    </div>
-                    <div className="found-actions">
-                      <LencanaStatus status={item.status} />
-                      <button
-                        type="button"
-                        className={'tombol-detail' + (isTidakTersedia(item.status) ? ' garis' : '')}
-                        onClick={() => {
-                          setSelected(item);
-                          setDitolakMilikSendiri(false);
-                        }}
-                      >
-                        Detail
-                      </button>
-                    </div>
-                  </div>
-                </article>
+          {/* Chip Kriteria Aktif (UC-12 Alternate 2) */}
+          {activeChips.length > 0 && (
+            <div className="chip-aktif" aria-label="Kriteria aktif">
+              {activeChips.map((c, i) => (
+                <button type="button" key={i} onClick={c.onRemove} aria-label={`Hapus ${c.label}`}>
+                  {c.label} <span aria-hidden="true">×</span>
+                </button>
               ))}
             </div>
           )}
-        </section>
-      ) : (
-        /* --------------------------------------------------------
-           TAMPILAN: Halaman Detail Barang (UC-12 & Awal UC-13)
-           -------------------------------------------------------- */
-        <>
-          <section className="view-content found-detail">
-            <img className="found-hero" src={selected.image} alt={selected.name} />
-            <div>
-              <h2>{selected.name}</h2>
-              <LencanaStatus status={selected.status} />
-            </div>
-            <div className="found-info">
-              <div>
-                <span>Kategori</span>
-                <strong>{selected.category}</strong>
-              </div>
-              <div className="found-info-row">
-                <div>
-                  <span>Lokasi penemuan</span>
-                  <strong>{selected.location}</strong>
-                </div>
-                <div>
-                  <span>Tanggal penemuan</span>
-                  <strong>{formatDate(selected.date)}</strong>
-                </div>
-              </div>
-              <div>
-                <span>Status Laporan</span>
-                <strong>{selected.status}</strong>
-              </div>
-            </div>
+        </div>
 
-            {/* UC-13 Alternate 1: Pengguna adalah pembuat laporan */}
-            {ditolakMilikSendiri ? (
-              <div className="pemberitahuan nada-bahaya" role="alert">
-                <img src="/uc12/info-merah.svg" alt="" />
-                <div>
-                  <strong>Tidak Dapat Mengajukan Klaim</strong>
-                  <p>Kamu tidak dapat mengklaim barang dari laporan temuan yang kamu buat sendiri.</p>
-                </div>
-              </div>
-            ) : selected.status === 'Menunggu Penyerahan' ? (
-              /* UC-13 Alternate 3: Barang masih Menunggu Penyerahan */
-              <div className="pemberitahuan nada-peringatan" role="alert">
-                <img src="/uc12/info-jingga.svg" alt="" />
-                <div>
-                  <strong>Barang Belum Tersedia</strong>
-                  <p>Barang masih menunggu penyerahan ke Pos Drop-off dan belum dapat diklaim.</p>
-                </div>
-              </div>
-            ) : (
-              <>
-                <div className="found-description">
-                  <strong>Deskripsi</strong>
-                  <p>{selected.description}</p>
-                </div>
-                <p className="found-description">
-                  {selected.status === 'Tersedia' || selected.status === 'Menunggu Verifikasi'
-                    ? 'Barang tersedia untuk diklaim. Ajukan klaim untuk melanjutkan ke proses klaim.'
-                    : 'Barang ini sudah tidak tersedia untuk diklaim.'}
-                </p>
-              </>
-            )}
-          </section>
+        <div className="temuan-count">
+          <span>{memuat ? 'MEMUAT BARANG...' : `MENAMPILKAN ${visible.length} HASIL`}</span>
+          <button type="button" onClick={() => setNewest(!newest)}>
+            {newest ? 'Terbaru' : 'Terlama'}{' '}
+            <img src="/uc12/2636d.svg" alt="" className={newest ? '' : 'terbalik'} />
+          </button>
+        </div>
 
-          <div className="actions">
-            {ditolakMilikSendiri ? (
-              <button type="button" onClick={() => setDitolakMilikSendiri(false)}>
-                Kembali ke Detail Barang
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={selected.status === 'Menunggu Penyerahan' || isTidakTersedia(selected.status)}
-                onClick={handleAjukanKlaim}
-              >
-                Ajukan Klaim
-              </button>
-            )}
+        {/* Daftar Barang atau Keadaan Kosong (UC-12 Alternate 3) */}
+        {memuat ? (
+          <div className="temuan-list" aria-busy="true" />
+        ) : galatMuat ? (
+          <div className="hasil-kosong" role="alert">
+            <div className="hasil-kosong-pesan">
+              <h2>Data Gagal Dimuat</h2>
+              <p>{galatMuat}</p>
+            </div>
           </div>
-        </>
-      )}
+        ) : visible.length === 0 ? (
+          <div className="hasil-kosong">
+            <div className="hasil-kosong-ikon">
+              <img src="/uc12/paket-cari.svg" alt="" />
+            </div>
+            <div className="hasil-kosong-pesan">
+              <h2>Barang Tidak Ditemukan</h2>
+              <p>Belum ada barang temuan yang sesuai dengan pencarian atau filter kamu.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                setFilters(emptyFilters);
+              }}
+            >
+              Atur Ulang Filter
+            </button>
+          </div>
+        ) : (
+          <div className="temuan-list">
+            {visible.map(item => (
+              <article className="found-card" key={item.id}>
+                <img className="found-photo" src={item.image} alt={item.name} />
+                <div className="found-body">
+                  <div>
+                    <h2>{item.name}</h2>
+                    <p className="found-kategori">{item.category}</p>
+                    <strong>{item.location}</strong>
+                    <p>{formatDate(item.date)}</p>
+                  </div>
+                  <div className="found-actions">
+                    <LencanaStatus status={item.status} />
+                    <Link
+                      href={`/barang-temuan/${item.id}`}
+                      className={'tombol-detail' + (isTidakTersedia(item.status) ? ' garis' : '')}
+                      aria-label={`Detail ${item.name}`}
+                    >
+                      Detail
+                    </Link>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* ========================================================
           3. NAVIGASI BAWAH
@@ -399,12 +256,6 @@ export default function BarangTemuan() {
             href={href}
             className={label === 'Temuan' ? 'active' : ''}
             aria-current={label === 'Temuan' ? 'page' : undefined}
-            onClick={e => {
-              if (label === 'Temuan') {
-                e.preventDefault();
-                resetKeDaftar();
-              }
-            }}
           >
             <img src={'/uc12/' + icon} alt="" />
             <span>{label}</span>
