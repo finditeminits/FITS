@@ -307,3 +307,11 @@
 .status-actions button:disabled {
   @apply [background:#e1e4e9] text-fits-muted cursor-not-allowed;
 }
+
+/* Bingkai halaman di layar lebar, sama dengan .home-phone di Beranda.
+   Pakai clip, bukan hidden: hidden mematikan sticky pada form pelaporan. */
+@media(min-width:600px) {
+  .view-phone,.phone {
+    @apply my-[20px] mx-auto [box-shadow:0_12px_35px_#17273820] rounded-[8px] overflow-clip;
+  }
+}
