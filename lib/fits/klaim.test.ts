@@ -125,6 +125,9 @@ describe('isBerkasBuktiValid', () => {
 });
 
 describe('periksaBerkasBukti', () => {
+  test('menolak bukti kosong sebelum diunggah', () => {
+    expect(periksaBerkasBukti({ tipeBerkas: 'image/png', ukuran: 0, jumlahSaatIni: 0 })).toMatch(/kosong/);
+  });
   test('berkas sah diterima', () => {
     expect(periksaBerkasBukti({ tipeBerkas: 'image/png', ukuran: 1024, jumlahSaatIni: 0 })).toBeNull();
   });

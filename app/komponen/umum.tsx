@@ -1,6 +1,7 @@
-import Link from 'next/link';
+import Link, { type LinkProps } from 'next/link';
 import type { ReactNode } from 'react';
 import type { StatusLaporan } from '../../lib/fits/tipe';
+import { NAV_PETUGAS } from './navigasi-petugas';
 
 type Tab = 'Beranda' | 'Laporan' | 'Temuan' | 'Profil';
 
@@ -12,14 +13,21 @@ const TAB: { label: Tab; href: string; ikon: string }[] = [
   { label: 'Profil', href: '/profil', ikon: '/uc12/5c528.svg' },
 ];
 
-// Tanpa `aktif` (misalnya di Halaman Notifikasi), tidak ada tab yang ditandai sebagai halaman saat ini.
-export function NavBawah({ aktif }: { aktif?: Tab }) {
-  return <nav className="sticky bottom-0 z-30 flex h-[72px] shrink-0 border-t border-[#dde1e7] bg-white" aria-label="Navigasi utama">
-    {TAB.map(tab => <Link key={tab.label} href={tab.href} className={'flex flex-1 flex-col items-center justify-center gap-[5px] text-[11px] no-underline ' + (tab.label === aktif ? 'border-t-2 border-[#073a75] font-semibold text-[#073a75]' : 'text-gray-500')} aria-current={tab.label === aktif ? 'page' : undefined}>
+function BarBawah({ daftar, aktif, label, onNavigate }: { daftar: readonly { label: string; href: string; ikon: string }[]; aktif?: string; label: string; onNavigate?: LinkProps['onNavigate'] }) {
+  return <nav className="sticky bottom-0 z-30 flex h-[72px] shrink-0 border-t border-[#dde1e7] bg-white" aria-label={label}>
+    {daftar.map(tab => <Link key={tab.label} href={tab.href} onNavigate={onNavigate} className={'flex min-w-0 flex-1 flex-col items-center justify-center gap-[5px] px-1 text-center text-[11px] leading-tight no-underline ' + (tab.label === aktif ? 'border-t-2 border-[#073a75] font-semibold text-[#073a75]' : 'text-gray-500')} aria-current={tab.label === aktif ? 'page' : undefined}>
       <img className="h-[19px] w-[19px]" src={tab.ikon} alt="" />
       <span>{tab.label}</span>
     </Link>)}
   </nav>;
+}
+
+export function NavBawah({ aktif }: { aktif?: Tab }) {
+  return <BarBawah daftar={TAB} aktif={aktif} label="Navigasi utama" />;
+}
+
+export function NavPetugas({ aktif, onNavigate }: { aktif: typeof NAV_PETUGAS[number]['label']; onNavigate?: LinkProps['onNavigate'] }) {
+  return <BarBawah daftar={NAV_PETUGAS} aktif={aktif} label="Navigasi petugas" onNavigate={onNavigate} />;
 }
 
 export function KepalaHalaman({ judul, kembali, labelKembali, onKembali }: { judul: string; kembali?: string; labelKembali: string; onKembali?: () => void }) {

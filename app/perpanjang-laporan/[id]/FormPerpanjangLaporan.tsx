@@ -4,6 +4,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import { isKadaluarsa } from '../../laporan/repository';
 import { ambilLaporan, bolehDiperpanjang, formatTanggal, isGalatKadaluarsa, perpanjang, pilihanDurasi, urlDetailLaporan, urlSetelahKadaluarsa, urlSetelahPerpanjang } from '../repository';
 import type { LaporanPerpanjangan } from '../types';
 
@@ -24,6 +25,7 @@ export default function FormPerpanjangLaporan() {
   }, [id]);
 
   const detail = urlDetailLaporan(id);
+  const kadaluarsa = laporan != null && typeof laporan === 'object' && isKadaluarsa({ ...laporan, jenis: 'Kehilangan' });
 
   async function konfirmasi(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,10 +51,10 @@ export default function FormPerpanjangLaporan() {
       {laporan === null && <p className="m-0 text-xs text-gray-500">Laporan tidak ditemukan.</p>}
       {laporan && typeof laporan === 'object' && (!bolehDiperpanjang(laporan) ? <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 [&_img]:h-5 [&_img]:w-5 [&_div]:flex [&_div]:flex-col [&_div]:gap-1.5 [&_div]:text-xs [&_a]:font-bold [&_a]:text-[#073a75]">
         <img src="/uc10/jam-peringatan.svg" alt="" />
-        <div><strong>{laporan.status_laporan === 'Kadaluarsa' || laporan.sisa_hari < 0 ? 'Laporan Sudah Kadaluarsa' : 'Laporan Belum Bisa Diperpanjang'}</strong>
+        <div><strong>{kadaluarsa ? 'Laporan Sudah Kadaluarsa' : 'Laporan Belum Bisa Diperpanjang'}</strong>
           <span>Perpanjangan hanya untuk laporan Aktif yang masa aktifnya tinggal 3 hari atau kurang.</span>
           <Link href={detail}>Kembali ke Detail Laporan</Link>
-          {(laporan.status_laporan === 'Kadaluarsa' || laporan.sisa_hari < 0) && <Link href="/lapor-hilang">Buat Laporan Baru</Link>}</div>
+          {kadaluarsa && <Link href="/lapor-hilang">Buat Laporan Baru</Link>}</div>
       </div> : <form className="flex flex-col gap-3.5" onSubmit={konfirmasi}>
         <div className="flex flex-col gap-1 rounded-xl border border-[#dde1e7] bg-white p-3 [&>span]:text-[11px] [&>span]:text-gray-500 [&>strong]:text-[15px]">
           <span>{laporan.nomor_laporan}</span><strong>{laporan.barang_nama}</strong>

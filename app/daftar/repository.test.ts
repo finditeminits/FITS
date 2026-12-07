@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { bacaTautanVerifikasi, isEmailITS, isKataSandiValid, periksaIsian, PESAN_EMAIL_ITS } from './repository';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bacaTautanVerifikasi, daftarAkun, isEmailITS, isKataSandiValid, kirimUlangTautan, periksaIsian, PESAN_EMAIL_ITS } from './repository';
+
+const { rpc, signUp, resend } = vi.hoisted(() => ({ rpc: vi.fn(), signUp: vi.fn(), resend: vi.fn() }));
+vi.mock('../supabase', () => ({ supabase: { rpc, auth: { signUp, resend } } }));
 
 describe('UC-01 aturan email ITS (berdomain its.ac.id)', () => {
   it('menerima its.ac.id dan subdomainnya, termasuk student.its.ac.id', () => {
@@ -54,5 +57,41 @@ describe('UC-01 tautan verifikasi', () => {
     expect(bacaTautanVerifikasi(new URL(`${asal}?error_code=otp_expired#${token}&type=signup`))).toBeNull();
     expect(bacaTautanVerifikasi(new URL(`${asal}#${token}&type=signup`)))
       .toEqual({ access_token: 'akses', refresh_token: 'refresh' });
+  });
+});
+
+describe('UC-01 pendaftaran dan kirim ulang melalui Supabase', () => {
+  const isian = { nama: 'Budi', nrp: '5025211000', email: '5025211000@student.its.ac.id', kataSandi: 'sandi-uji', ulangan: 'sandi-uji' };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.stubGlobal('window', { location: { origin: 'https://fits.example' } });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('menolak NRP yang masih terpakai sebelum meminta Supabase membuat akun', async () => {
+    rpc.mockResolvedValueOnce({ data: true, error: null });
+    expect(await daftarAkun(isian)).toMatchObject({ status: 'galat', galat: { nrp: 'NRP sudah digunakan.' } });
+    expect(signUp).not.toHaveBeenCalled();
+  });
+
+  it('menandai email ketika Supabase melaporkan email sudah digunakan', async () => {
+    rpc.mockResolvedValueOnce({ data: false, error: null });
+    signUp.mockResolvedValueOnce({ data: { user: null }, error: { code: 'email_exists' } });
+    expect(await daftarAkun(isian)).toMatchObject({ status: 'galat', galat: { email: 'Email sudah digunakan.' } });
+  });
+
+  it('menandai NRP yang diambil oleh pendaftaran lain setelah pemeriksaan awal', async () => {
+    rpc.mockResolvedValueOnce({ data: false, error: null }).mockResolvedValueOnce({ data: true, error: null });
+    signUp.mockResolvedValueOnce({ data: { user: null }, error: { code: 'unexpected_failure' } });
+    expect(await daftarAkun(isian)).toMatchObject({ status: 'galat', galat: { nrp: 'NRP sudah digunakan.' } });
+  });
+
+  it('memakai pengiriman ulang signup dan menampilkan pesan jika terkena batas permintaan', async () => {
+    resend.mockResolvedValueOnce({ error: { status: 429 } });
+    expect(await kirimUlangTautan(isian.email)).toMatch(/Tunggu sebentar/);
+    expect(resend).toHaveBeenCalledWith({
+      type: 'signup', email: isian.email, options: { emailRedirectTo: 'https://fits.example/uc01/terverifikasi' },
+    });
   });
 });

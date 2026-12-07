@@ -5,13 +5,14 @@ const server = vi.hoisted(() => ({ jawaban: new Map<string, { data: unknown; err
 
 vi.mock('../supabase', () => ({
   supabase: {
-    rpc: async (nama: string, argumen: { p_endpoint: string }) => nama === 'perangkat_milik_saya_uc09'
-      ? server.jawaban.get(argumen.p_endpoint) ?? { data: false, error: null }
-      : { data: null, error: new Error('tidak dikenal') },
+    rpc: async (nama: string, argumen: { p_endpoint: string }) => {
+      if (nama === 'atur_perangkat_push_uc09') throw new Error('Jaringan putus');
+      return server.jawaban.get(argumen.p_endpoint) ?? { data: false, error: null };
+    },
   },
 }));
 
-import { lepasJikaBukanMilikSaya, perangkatMilikSaya } from './push';
+import { lepasJikaBukanMilikSaya, nonaktifkanPush, perangkatMilikSaya } from './push';
 
 function langganan(endpoint: string) {
   return { endpoint, unsubscribe: vi.fn(async () => true) };
@@ -45,5 +46,19 @@ describe('UC-09 notifikasi perangkat di komputer bersama (B-2)', () => {
     await lepasJikaBukanMilikSaya(null);
     expect(sendiri.unsubscribe).not.toHaveBeenCalled();
     expect(galat.unsubscribe).not.toHaveBeenCalled();
+  });
+
+  it('tetap melepaskan langganan browser jika permintaan ke server gagal saat keluar', async () => {
+    const perangkat = langganan('https://push/milik-saya');
+    vi.stubGlobal('window', { isSecureContext: true, PushManager: {}, Notification: {} });
+    vi.stubGlobal('navigator', {
+      serviceWorker: { getRegistration: async () => ({ pushManager: { getSubscription: async () => perangkat } }) },
+    });
+    try {
+      await expect(nonaktifkanPush()).resolves.toBeUndefined();
+      expect(perangkat.unsubscribe).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

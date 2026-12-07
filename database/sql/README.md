@@ -46,17 +46,26 @@ Jalankan berurutan di SQL Editor, satu file untuk satu kali Run. Semua file aman
 | 1 | `uc07_03_batas_penyerahan.sql` | Laporan Temuan lewat batas penyerahan 24 jam menjadi Batal (pg_cron setiap jam) |
 | 2 | `integrasi_hak_laporan_kehilangan.sql` | Pengguna hanya boleh mengisi kolom data barang Laporan Kehilangan |
 | 3 | `integrasi_klaim_uc14.sql` | Nomor Pengajuan Klaim mulai 0001 setiap hari dan tidak terpotong |
-| 4 | `integrasi_foto_publik_uc12.sql` | View publik tidak menampilkan Laporan Temuan berstatus Batal dan tidak mengirim path foto lama yang memuat id akun |
+| 4 | `integrasi_foto_publik_uc12.sql` | View publik menyembunyikan laporan Batal, path foto lama yang memuat id akun, serta penyebutan merek dan tipe yang cocok dengan kolom khusus pada nama dan deskripsi barang |
 | 5 | `uc09_02_push_perangkat.sql` | Aman dijalankan ulang; jadwal push langsung memakai JWT; di komputer bersama, status dan kepemilikan notifikasi perangkat mengikuti akun yang sedang masuk |
-| 6 | `penyesuaian_spesifikasi_uc.sql` (jalankan ulang) | Klaim lain ditolak setelah satu klaim Cocok; Petugas tidak dapat memverifikasi klaimnya sendiri; pertanyaan Dihapus tidak tampil di Halaman Verifikasi Klaim; Foto Barang disimpan dengan nama acak tanpa id akun dan Barang Serupa hanya bisa membaca potongan fotonya; Petugas mencocokkan nama pada KTM dan mengembalikan barang ke Tersedia saat klaim ditolak; merek dan tipe Barang Lapor Temuan disimpan terpisah |
+| 6 | `penyesuaian_spesifikasi_uc.sql` (jalankan ulang) | Foto Barang disimpan dengan nama acak tanpa id akun dan Barang Serupa hanya bisa membaca potongannya. Merek dan tipe Barang Lapor Temuan disimpan terpisah. |
 | 7 | `uc16_02_pembaruan_status.sql` (jalankan ulang) | Petugas tidak dapat menyerahkan barang dari klaimnya sendiri; setelah serah terima, Laporan Kehilangan pemilik yang tertaut ke barang itu menjadi Selesai; angka Klaim Terverifikasi hanya menghitung barang yang menunggu serah terima; nama Petugas dan Riwayat Status untuk Halaman Petugas |
 | 8 | `uc11_02_penerimaan_barang.sql` (jalankan ulang) | Kembalikan pertanyaan Aktif pada laporan lama yang masih menunggu ke Draf. Tolak penerimaan setelah batas penyerahan walaupun jadwal pembatalan belum berjalan. |
 | 9 | `uc06_02_kecocokan.sql` (jalankan ulang) | Laporan Kehilangan yang langsung dicocokkan menerima foto bernama acak beserta potongannya; merek dan tipe disimpan terpisah; Kecocokan mencatat `dibuat_oleh` (Pemilik atau Penemu), pasangan lama diisi otomatis |
 
 Nomor 3 juga menolak klaim dari akun Petugas dan klaim dengan lebih dari 5 Bukti Pendukung.
 
-Setelah nomor 6, jangan jalankan ulang `uc15_02_verifikasi_klaim.sql`: fungsi verifikasi klaim di
-file itu versi lama dan tidak memuat aturan verifikasi terbaru.
+Setelah nomor 9, jalankan ulang `uc15_02_verifikasi_klaim.sql` untuk memasang fungsi baca dan keputusan Petugas. Skrip ini memakai kolom `identitas_ktm` dan mempertahankan data KTM dari pemasangan lama.
+Skrip dasar `uc02_login.sql` dan `uc10_02_perpanjang.sql` juga memuat aturan nomor 6 untuk
+kirim ulang tautan verifikasi melalui NRP dan notifikasi laporan kedaluwarsa.
+Jalankan ulang `uc02_login.sql` agar penahanan tiga kali gagal hanya menghitung email akun terdaftar.
+Jalankan ulang `uc04_kelola_profil.sql` agar database juga menolak Nama yang hanya berisi spasi, tab, atau baris baru.
+
+Untuk UC-05–07, nomor 6 mencatat keputusan Barang Serupa di masing-masing laporan dan memasang
+pencarian nama dua arah. Nomor 9 memasang RPC laporan kehilangan untuk kedua keputusan. ID dari
+form dipakai kembali saat mencoba simpan ulang agar laporan, kecocokan, dan notifikasi tidak ganda.
+Pos Drop-off terdekat dihitung untuk lokasi dan pos yang memiliki koordinat. Tanpa koordinat,
+sistem memakai pos cadangan yang sudah tersedia.
 
 Jalankan nomor 6 dan 9 pada waktu yang sama dengan deploy aplikasi versi ini. Aplikasi lama mengunggah
 foto ke folder id akun, yang ditolak setelah SQL ini berjalan. Aplikasi baru mengunggah foto bernama
@@ -79,6 +88,13 @@ pengamanan server.
 - Penahanan di server memerlukan login lewat Edge Function atau Auth Hook Supabase. Itu belum dikerjakan
   karena perlu deploy dan diuji di Project FITS; kalau salah, semua pengguna bisa gagal masuk.
 
+## Pembaruan UC-08, UC-09, dan UC-10
+
+Untuk memperbarui riwayat, pengingat, dan perpanjangan di Project FITS yang sudah berjalan,
+jalankan ulang `uc08_laporan_saya.sql`, `uc09_notifikasi.sql`, dan `uc10_02_perpanjang.sql`.
+Untuk pencatatan percobaan ulang push, jalankan `uc09_02_push_perangkat.sql` sebelum deploy ulang fungsi
+`kirim-push-uc09`.
+
 ## UC-09 Notifikasi Perangkat
 
 Isi empat entri Vault di bawah ini lebih dulu, lalu jalankan `uc09_02_push_perangkat.sql`. File ini sudah berisi jadwal ber-JWT; `uc09_03_jwt_worker.sql` tetap boleh dijalankan sesudahnya dan hasilnya sama. Keduanya aman dijalankan ulang dan sudah diterapkan di Project FITS. Deploy `supabase/functions/kirim-push-uc09` dengan verifikasi JWT aktif.
@@ -89,10 +105,17 @@ Jadwal pengiriman memakai empat entri Vault. Nilai `fits_uc09_url` berisi URL pr
 
 Pada audit 3 Desember 2026, perbaikan regex UC-01 dan fungsi penerimaan barang UC-11 belum aktif di Project FITS. Jalankan file berikut satu per satu lewat SQL Editor:
 
-1. `uc01_perbaikan_domain_email_its.sql` untuk memperbaiki pendaftaran mahasiswa yang memakai `NRP@student.its.ac.id`.
+1. `uc01_perbaikan_domain_email_its.sql` untuk pendaftaran `NRP@student.its.ac.id` dan pemeriksaan NRP yang sudah terdaftar, termasuk akun yang belum diverifikasi.
 2. `uc11_01_status_tervalidasi.sql` untuk menambahkan nilai enum pertanyaan.
 3. `uc11_02_penerimaan_barang.sql` untuk mengaktifkan penerimaan dan pemeriksaan pertanyaan. Jalankan setelah langkah 2 selesai karena ada batas transaksi untuk nilai enum baru.
 4. `uc06_02_kecocokan.sql` untuk menautkan laporan pasangan pada UC-05 dan UC-07 serta menampilkan pasangan di Detail Laporan (UC-08). Memerlukan tabel laporan, fungsi pencarian UC-06, simpan temuan UC-07, dan notifikasi UC-09. Jika versi lama sudah dijalankan, jalankan ulang file ini untuk menambahkan fungsi baca. Pasangan yang sudah tersimpan tetap ada.
+
+## Pembaruan UC-11 sampai UC-13
+
+Jalankan ulang `uc11_02_penerimaan_barang.sql` untuk mewajibkan Pos Drop-off saat penerimaan, lalu
+`integrasi_klaim_uc14.sql` untuk memeriksa status laporan sebelum memvalidasi jawaban klaim.
+Jika UC-11 baru dipasang, jalankan `uc11_01_status_tervalidasi.sql` lebih dulu pada transaksi terpisah
+dan ikuti langkah integrasi di atas. Perbaikan panel filter UC-12 ikut deploy aplikasi.
 
 ## UC-15 dan UC-16
 
@@ -111,3 +134,7 @@ oleh kolom `profil.peran` yang dikelola administrator.
 
 Pada Project FITS, nilai enum sudah tersedia dan kedua skrip fungsi telah
 diterapkan sebagai migrasi `integrasi_uc15_uc16_skema_klaim_fits`.
+
+Untuk pembaruan UC-14 sampai UC-16 pada database yang sudah berjalan, jalankan ulang
+`integrasi_klaim_uc14.sql`, `uc15_02_verifikasi_klaim.sql`, lalu `uc16_02_pembaruan_status.sql`.
+Jalankan juga `uc06_02_kecocokan.sql` lebih dulu bila tabel `kecocokan_laporan` belum terpasang.

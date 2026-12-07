@@ -37,6 +37,12 @@ update public.pos_drop_off set latitude = -7.275667, longitude = 112.790164
 update public.lokasi set latitude = -7.2796, longitude = 112.7974
   where nama in ('DSI Lantai 2', 'Parkiran DSI');
 
+-- Laporan lama dibiarkan tanpa keputusan karena tidak ada riwayat pemeriksaannya.
+alter table public.laporan_kehilangan add column if not exists keputusan_barang_serupa text
+  check (keputusan_barang_serupa in ('Lanjutkan Pelaporan', 'Ini Barang yang Sama'));
+alter table public.laporan_temuan add column if not exists keputusan_barang_serupa text
+  check (keputusan_barang_serupa in ('Lanjutkan Pelaporan', 'Ini Barang yang Sama'));
+
 -- Foto Barang baru disimpan sebagai <uuid>.<jpg|png|webp> tanpa folder id akun (bagian J).
 -- Potongannya untuk Halaman Barang Serupa disimpan di bucket yang sama sebagai <uuid>-potongan.jpg.
 -- Path lama (<id akun>/<file>) tidak punya potongan.
@@ -69,25 +75,34 @@ grant execute on function public.foto_acak_milik_saya(text, text) to authenticat
 -- p_barang_tipe di akhir dengan default '' supaya aplikasi lama yang belum mengirimnya tetap bisa
 -- menyimpan selama deploy. Versi tanpa tipe di-drop agar panggilan tidak ambigu.
 drop function if exists public.buat_laporan_temuan_uc07(text, text, text, text, text, date, text, text[], text[]);
+drop function if exists public.buat_laporan_temuan_uc07(text, text, text, text, text, date, text, text[], text[], text);
 create or replace function public.buat_laporan_temuan_uc07(
   p_barang_nama text, p_barang_kategori text, p_deskripsi text, p_barang_merek text, p_lokasi text,
   p_tanggal_penemuan date, p_foto_path text, p_pertanyaan text[], p_jawaban text[],
-  p_barang_tipe text default ''
+  p_barang_tipe text default '', p_id_laporan uuid default null, p_id_kehilangan uuid default null
 )
-returns table (id uuid, nomor_laporan text, pos_nama text, batas_penyerahan timestamptz)
+returns table (id uuid, nomor_laporan text, pos_nama text, batas_penyerahan timestamptz, barang_nama text)
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
   v_user uuid := (select auth.uid());
-  v_id uuid := gen_random_uuid();
+  v_id uuid := coalesce(p_id_laporan, gen_random_uuid());
   v_nomor text := 'LT-' || upper(replace(v_id::text, '-', ''));
   v_pos_id uuid;
   v_pos_nama text;
   v_batas timestamptz := now() + interval '24 hours';
+  v_pemilik uuid;
 begin
   if v_user is null then raise exception 'Silakan masuk terlebih dahulu'; end if;
+  if p_id_laporan is not null then
+    perform pg_advisory_xact_lock(hashtextextended(v_id::text, 0));
+    return query select t.id, t.nomor_laporan, p.nama, t.batas_penyerahan, t.barang_nama
+      from public.laporan_temuan t left join public.pos_drop_off p on p.id = t.id_pos_drop_off
+      where t.id = v_id and t.id_pembuat = v_user;
+    if found then return; end if;
+  end if;
   if nullif(trim(p_barang_nama), '') is null or nullif(trim(p_barang_kategori), '') is null
      or nullif(trim(p_lokasi), '') is null or p_tanggal_penemuan is null
      or nullif(trim(p_foto_path), '') is null
@@ -100,6 +115,14 @@ begin
   end if;
   if not exists (select 1 from public.lokasi l where l.nama = p_lokasi) then
     raise exception 'Lokasi penemuan tidak ditemukan';
+  end if;
+  if p_id_kehilangan is not null then
+    select k.id_pembuat into v_pemilik from public.laporan_kehilangan k
+      where k.id = p_id_kehilangan and k.id_pembuat <> v_user for share;
+    if not found or not exists (
+      select 1 from public.cari_laporan_serupa('uc07', p_barang_nama, p_barang_kategori, array[p_lokasi]) s
+      where s.id = p_id_kehilangan
+    ) then raise exception 'Laporan kehilangan yang dipilih sudah tidak tersedia untuk dicocokkan'; end if;
   end if;
 
   -- Pos terdekat dari koordinat lokasi penemuan (rumus haversine, km). Pos atau lokasi tanpa
@@ -121,23 +144,43 @@ begin
   insert into public.laporan_temuan (
     id, nomor_laporan, id_pembuat, barang_nama, barang_merek, barang_tipe, barang_kategori,
     deskripsi, lokasi, tanggal_penemuan, foto_barang, status_laporan,
-    id_pos_drop_off, batas_penyerahan
+    id_pos_drop_off, batas_penyerahan, keputusan_barang_serupa
   ) values (
     v_id, v_nomor, v_user, trim(p_barang_nama), trim(coalesce(p_barang_merek, '')), trim(coalesce(p_barang_tipe, '')),
     p_barang_kategori, coalesce(p_deskripsi, ''), p_lokasi, p_tanggal_penemuan,
-    p_foto_path, 'Menunggu Penyerahan', v_pos_id, v_batas
+    p_foto_path, 'Menunggu Penyerahan', v_pos_id, v_batas,
+    case when p_id_kehilangan is null then 'Lanjutkan Pelaporan' else 'Ini Barang yang Sama' end
   );
   insert into public.pertanyaan_verifikasi (id_laporan, urutan, teks_pertanyaan, jawaban_rahasia, status)
   values (v_id, 1, trim(p_pertanyaan[1]), trim(p_jawaban[1]), 'Draf'),
          (v_id, 2, trim(p_pertanyaan[2]), trim(p_jawaban[2]), 'Draf');
 
-  return query select v_id, v_nomor, v_pos_nama, v_batas;
+  if p_id_kehilangan is not null then
+    insert into public.kecocokan_laporan (id_laporan_kehilangan, id_laporan_temuan, dibuat_oleh)
+      values (p_id_kehilangan, v_id, 'Penemu');
+    perform public.buat_notifikasi(v_pemilik, 'Kecocokan Baru',
+      'Ada laporan temuan yang serupa dengan laporan kehilanganmu. Barang masih menunggu penyerahan ke pos.',
+      p_id_kehilangan, v_id, null);
+  end if;
+
+  return query select v_id, v_nomor, v_pos_nama, v_batas, trim(p_barang_nama);
 end;
 $$;
-revoke all on function public.buat_laporan_temuan_uc07(text, text, text, text, text, date, text, text[], text[], text) from public, anon;
-grant execute on function public.buat_laporan_temuan_uc07(text, text, text, text, text, date, text, text[], text[], text) to authenticated;
+revoke all on function public.buat_laporan_temuan_uc07(text, text, text, text, text, date, text, text[], text[], text, uuid, uuid) from public, anon;
+grant execute on function public.buat_laporan_temuan_uc07(text, text, text, text, text, date, text, text[], text[], text, uuid, uuid) to authenticated;
 
 -- C. UC-05/06 Barang serupa ----------------------------------------------------------------------
+-- Samakan kapitalisasi dan pemisah kata. Nama pendek bisa ditemukan di nama yang lebih rinci,
+-- baik saat nama pendek disimpan maupun saat nama pendek baru dicari.
+create or replace function public.nama_barang_serupa_uc06(p_nama_satu text, p_nama_dua text)
+returns boolean language sql immutable set search_path = ''
+as $$
+  select satu <> '' and dua <> ''
+    and (strpos(' ' || satu || ' ', ' ' || dua || ' ') > 0 or strpos(' ' || dua || ' ', ' ' || satu || ' ') > 0)
+  from (select trim(regexp_replace(lower(p_nama_satu), '[^[:alnum:]]+', ' ', 'g')) as satu,
+               trim(regexp_replace(lower(p_nama_dua), '[^[:alnum:]]+', ' ', 'g')) as dua) nama;
+$$;
+
 -- Tipe kembalian bertambah kolom foto_potongan, jadi fungsi harus di-drop dulu. Pemanggilnya
 -- (simpan_kehilangan_cocok_uc05, simpan_temuan_cocok_uc07) memanggil lewat PL/pgSQL, tidak terikat.
 drop function if exists public.cari_laporan_serupa(text, text, text, text[]);
@@ -167,7 +210,7 @@ begin
       )
         and t.id_pembuat is distinct from (select auth.uid())
         and t.barang_kategori = p_kategori
-        and strpos(lower(t.barang_nama), lower(trim(p_nama))) > 0
+        and public.nama_barang_serupa_uc06(t.barang_nama, p_nama)
         and exists (select 1 from unnest(p_lokasi) l where lower(trim(l)) = lower(trim(t.lokasi)));
   else
     return query
@@ -181,7 +224,7 @@ begin
       where k.status_laporan = 'Aktif'
         and k.id_pembuat <> (select auth.uid())
         and k.barang_kategori = p_kategori
-        and strpos(lower(k.barang_nama), lower(trim(p_nama))) > 0;
+        and public.nama_barang_serupa_uc06(k.barang_nama, p_nama);
   end if;
 end;
 $$;
@@ -241,10 +284,13 @@ begin
   loop
     insert into public.riwayat_status_laporan (jenis_laporan, id_laporan, status, keterangan)
       values ('Kehilangan', v_laporan.id, 'Kadaluarsa', 'Masa aktif laporan berakhir');
-    perform public.buat_notifikasi(v_laporan.id_pembuat, 'Perubahan Status',
-      'Laporan kehilangan "' || v_laporan.barang_nama || '" sudah melewati Tanggal Kadaluarsa. '
-        || 'Buat laporan baru bila barang belum ditemukan.',
-      v_laporan.id, null, null);
+    if v_laporan.id_pembuat is not null
+       and to_regprocedure('public.buat_notifikasi(uuid,text,text,uuid,uuid,uuid)') is not null then
+      perform public.buat_notifikasi(v_laporan.id_pembuat, 'Perubahan Status',
+        'Laporan kehilangan "' || v_laporan.barang_nama || '" sudah melewati Tanggal Kadaluarsa. '
+          || 'Buat laporan baru bila barang belum ditemukan.',
+        v_laporan.id, null, null);
+    end if;
     v_jumlah := v_jumlah + 1;
   end loop;
   return v_jumlah;
@@ -253,220 +299,8 @@ $$;
 revoke all on function public.tandai_kadaluarsa_uc10() from public, anon;
 grant execute on function public.tandai_kadaluarsa_uc10() to authenticated;
 
--- F. UC-15 Verifikasi Klaim -----------------------------------------------------------------------
--- UC-15 mencocokkan nama pada KTM. Gunakan kolom identitas_ktm supaya rekaman verifikasi lama tetap tersimpan.
-do $$
-begin
-  if exists (select 1 from information_schema.columns
-             where table_schema = 'public' and table_name = 'verifikasi_klaim' and column_name = 'nama_ktm') then
-    alter table public.verifikasi_klaim rename column nama_ktm to identitas_ktm;
-  end if;
-end $$;
-
-create or replace function public.ambil_verifikasi_klaim_uc15(p_id uuid)
-returns jsonb
-language plpgsql
-stable
-security definer
-set search_path = ''
-as $$
-declare
-  v_klaim record;
-  v_hasil jsonb;
-begin
-  if not public.is_petugas() then
-    raise exception 'Halaman ini khusus untuk Petugas';
-  end if;
-
-  select k.id, k.nomor_pengajuan_klaim as nomor_pengajuan, k.status, k.waktu_pengajuan as created_at, k.id_pengaju,
-         t.id as id_laporan, t.nomor_laporan, t.barang_nama, t.barang_kategori, t.lokasi,
-         t.status_laporan::text as status_laporan, t.created_at as temuan_dibuat, pos.nama as pos_drop_off,
-         coalesce(p.nama, u.email::text) as pengaju_nama, p.nrp as pengaju_nrp
-    into v_klaim
-    from public.klaim k
-    join public.laporan_temuan t on t.id = k.id_laporan
-    join auth.users u on u.id = k.id_pengaju
-    left join public.profil p on p.id = k.id_pengaju
-    left join public.pos_drop_off pos on pos.id = t.id_pos_drop_off
-    where k.id = p_id;
-  if not found then
-    return null;
-  end if;
-
-  select jsonb_build_object('hasil', v.hasil, 'identitas_ktm', v.identitas_ktm, 'bukti_penguat', to_jsonb(v.bukti_penguat),
-                            'waktu', v.created_at, 'petugas', coalesce(pp.nama, 'Petugas'))
-    into v_hasil
-    from public.verifikasi_klaim v
-    left join public.profil pp on pp.id = v.id_petugas
-    where v.id_klaim = p_id;
-
-  return jsonb_build_object(
-    'id', v_klaim.id, 'nomor_pengajuan', v_klaim.nomor_pengajuan, 'status', v_klaim.status,
-    'created_at', v_klaim.created_at, 'id_laporan', v_klaim.id_laporan, 'nomor_laporan', v_klaim.nomor_laporan,
-    'barang_nama', v_klaim.barang_nama, 'barang_kategori', v_klaim.barang_kategori, 'lokasi', v_klaim.lokasi,
-    'status_laporan', v_klaim.status_laporan, 'pos_drop_off', v_klaim.pos_drop_off,
-    'pengaju_nama', v_klaim.pengaju_nama, 'pengaju_nrp', v_klaim.pengaju_nrp,
-    'jawaban', coalesce((
-      select jsonb_agg(jsonb_build_object('urutan', pv.urutan, 'pertanyaan', pv.teks_pertanyaan,
-                                          'jawaban_rahasia', pv.jawaban_rahasia, 'jawaban_klaim', jv.isi_jawaban)
-                       order by pv.urutan)
-      from public.pertanyaan_verifikasi pv
-      left join public.jawaban_verifikasi jv on jv.id_pertanyaan = pv.id and jv.id_klaim = p_id
-      where pv.id_laporan = v_klaim.id_laporan and pv.status::text in ('Aktif', 'Tervalidasi')), '[]'::jsonb),
-    'bukti', coalesce((
-      select jsonb_agg(jsonb_build_object('id', b.id, 'jenis', b.jenis, 'nama_berkas', b.nama_berkas, 'path_storage', b.path_storage) order by b.created_at)
-      from public.bukti_pendukung b where b.id_klaim = p_id), '[]'::jsonb),
-    -- alt [Laporan Kehilangan pembanding]: milik pengaju, tertaut Kecocokan dengan Laporan Temuan ini,
-    -- dan terdaftar sebelum Laporan Temuan dibuat.
-    'laporan_kehilangan', coalesce((
-      select jsonb_agg(jsonb_build_object('nomor_laporan', lk.nomor_laporan, 'barang_nama', lk.barang_nama,
-                                          'deskripsi', lk.deskripsi, 'lokasi', array_to_string(lk.lokasi_dilewati, ' / '),
-                                          'created_at', lk.created_at) order by lk.created_at desc)
-      from public.laporan_kehilangan lk
-      where lk.id_pembuat = v_klaim.id_pengaju
-        and lk.created_at < v_klaim.temuan_dibuat
-        and exists (select 1 from public.kecocokan_laporan kc
-                    where kc.id_laporan_kehilangan = lk.id and kc.id_laporan_temuan = v_klaim.id_laporan)), '[]'::jsonb),
-    'klaim_lain', coalesce((
-      select jsonb_agg(k2.nomor_pengajuan_klaim order by k2.waktu_pengajuan)
-      from public.klaim k2
-      where k2.id_laporan = v_klaim.id_laporan and k2.status = 'Diajukan' and k2.id <> p_id), '[]'::jsonb),
-    -- alt [beberapa Pengguna mengklaim Barang yang sama]: seluruh Klaim Diajukan, termasuk klaim ini.
-    'klaim_diajukan', coalesce((
-      select jsonb_agg(jsonb_build_object('id', k3.id, 'nomor_pengajuan', k3.nomor_pengajuan_klaim,
-                                          'pengaju_nama', coalesce(p3.nama, 'Pengguna'),
-                                          'waktu_pengajuan', k3.waktu_pengajuan) order by k3.waktu_pengajuan)
-      from public.klaim k3
-      left join public.profil p3 on p3.id = k3.id_pengaju
-      where k3.id_laporan = v_klaim.id_laporan and k3.status = 'Diajukan'), '[]'::jsonb),
-    'hasil_verifikasi', v_hasil);
-end;
-$$;
-
--- Pasang ulang RPC supaya deployment yang pernah memakai parameter p_nrp_ktm dapat beralih ke p_nama_ktm.
-drop function if exists public.putuskan_klaim_uc15(uuid, text, text, text[]);
-create function public.putuskan_klaim_uc15(
-  p_id uuid, p_hasil text, p_nama_ktm text, p_bukti_penguat text[] default '{}'
-)
-returns text
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_petugas uuid := (select auth.uid());
-  v_klaim record;
-  v_bukti text[];
-  v_lain record;
-  v_nama_ktm text := trim(coalesce(p_nama_ktm, ''));
-begin
-  if not public.is_petugas() then
-    raise exception 'Halaman ini khusus untuk Petugas';
-  end if;
-  -- UC-14 juga mengunci laporan sebelum menulis klaim. Serialkan keputusan
-  -- atas klaim berbeda untuk barang yang sama dengan urutan kunci yang sama.
-  perform 1 from public.laporan_temuan t
-    join public.klaim k on k.id_laporan = t.id
-    where k.id = p_id
-    for update of t;
-
-  select k.id, k.nomor_pengajuan_klaim as nomor_pengajuan, k.status, k.id_pengaju, t.id as id_laporan, t.id_pembuat,
-         t.barang_nama, t.status_laporan::text as status_laporan, pos.nama as pos_drop_off,
-         coalesce(trim(p.nama), '') as pengaju_nama
-    into v_klaim
-    from public.klaim k
-    join public.laporan_temuan t on t.id = k.id_laporan
-    left join public.profil p on p.id = k.id_pengaju
-    left join public.pos_drop_off pos on pos.id = t.id_pos_drop_off
-    where k.id = p_id
-    for update of k;
-  if not found then
-    raise exception 'Klaim tidak ditemukan';
-  end if;
-  -- Klaim yang diajukan sebelum akun menjadi Petugas tetap harus diputuskan Petugas lain.
-  if v_klaim.id_pengaju = v_petugas then
-    raise exception 'Petugas tidak dapat memverifikasi klaimnya sendiri';
-  end if;
-  if v_klaim.id_pengaju is null or v_klaim.pengaju_nama = '' then
-    raise exception 'Profil pengklaim belum lengkap untuk diperiksa';
-  end if;
-  if v_klaim.status <> 'Diajukan' then
-    raise exception 'Klaim sudah diputuskan';
-  end if;
-  if p_hasil is null or p_hasil not in ('Cocok', 'Tidak Cocok') then
-    raise exception 'Pilih hasil verifikasi';
-  end if;
-  if v_nama_ktm = '' then
-    raise exception 'Isi nama yang tertulis pada KTM pengklaim';
-  end if;
-  if lower(v_nama_ktm) <> lower(v_klaim.pengaju_nama) then
-    raise exception 'Nama pada KTM tidak sesuai dengan identitas pemilik Klaim';
-  end if;
-  if v_klaim.status_laporan not in ('Menunggu Verifikasi', 'Tersedia') then
-    raise exception 'Status laporan "%" tidak dapat diverifikasi lagi', v_klaim.status_laporan;
-  end if;
-
-  -- Hanya bukti penguat dari pilihan yang disediakan yang disimpan. Teks kartu lama tetap diterima
-  -- agar klien yang belum diperbarui tidak kehilangan bukti.
-  select coalesce(array_agg(b), '{}') into v_bukti
-    from unnest(coalesce(p_bukti_penguat, '{}')) b
-    where b in ('Peragaan buka kunci perangkat elektronik.', 'Anak kunci sesuai dengan Barang.',
-                'Nama pengaju tertera pada kartu di dalam dompet.',
-                'Kartu identitas sesuai ditemukan di dalam Barang.');
-
-  insert into public.verifikasi_klaim (id_klaim, id_petugas, hasil, identitas_ktm, bukti_penguat)
-    values (p_id, v_petugas, p_hasil, v_nama_ktm, v_bukti);
-
-  if p_hasil = 'Cocok' then
-    update public.klaim set status = 'Terverifikasi' where id = p_id;
-    update public.laporan_temuan set status_laporan = 'Diklaim' where id = v_klaim.id_laporan;
-    insert into public.riwayat_status_laporan (jenis_laporan, id_laporan, status, keterangan, id_pengubah)
-      values ('Temuan', v_klaim.id_laporan, 'Diklaim', 'Klaim terverifikasi', v_petugas);
-    perform public.buat_notifikasi(v_klaim.id_pengaju, 'Hasil Verifikasi Klaim',
-      'Klaim ' || v_klaim.nomor_pengajuan || ' terverifikasi. Barang "' || v_klaim.barang_nama
-        || '" dapat diambil di ' || coalesce(v_klaim.pos_drop_off, 'Pos Drop-off') || '.',
-      null, null, p_id);
-    if v_klaim.id_pembuat is not null then
-      perform public.buat_notifikasi(v_klaim.id_pembuat, 'Perubahan Status',
-        'Barang temuanmu "' || v_klaim.barang_nama || '" telah diklaim oleh pemiliknya.',
-        null, v_klaim.id_laporan, null);
-    end if;
-    -- Barang sudah menjadi milik pengklaim ini: klaim lain yang masih Diajukan untuk barang yang sama
-    -- ditolak dan pengajunya diberi tahu, supaya tidak menunggu tanpa kepastian.
-    for v_lain in
-      update public.klaim set status = 'Ditolak'
-        where id_laporan = v_klaim.id_laporan and status = 'Diajukan' and id <> p_id
-        returning id, nomor_pengajuan_klaim, id_pengaju
-    loop
-      if v_lain.id_pengaju is not null then
-        perform public.buat_notifikasi(v_lain.id_pengaju, 'Hasil Verifikasi Klaim',
-          'Klaim ' || v_lain.nomor_pengajuan_klaim || ' ditolak karena barang "' || v_klaim.barang_nama
-            || '" telah diverifikasi milik pengklaim lain.',
-          null, null, v_lain.id);
-      end if;
-    end loop;
-  else
-    update public.klaim set status = 'Ditolak' where id = p_id;
-    perform public.buat_notifikasi(v_klaim.id_pengaju, 'Hasil Verifikasi Klaim',
-      'Klaim ' || v_klaim.nomor_pengajuan || ' ditolak karena bukti dan jawaban tidak cocok.',
-      null, null, p_id);
-    -- UC-15 alt 4: barang kembali Tersedia; klaim lainnya tetap dapat diperiksa.
-    if v_klaim.status_laporan <> 'Tersedia' then
-      update public.laporan_temuan set status_laporan = 'Tersedia' where id = v_klaim.id_laporan;
-      insert into public.riwayat_status_laporan (jenis_laporan, id_laporan, status, keterangan, id_pengubah)
-        values ('Temuan', v_klaim.id_laporan, 'Tersedia', 'Klaim ditolak', v_petugas);
-      if v_klaim.id_pembuat is not null then
-        perform public.buat_notifikasi(v_klaim.id_pembuat, 'Perubahan Status',
-          'Barang temuanmu "' || v_klaim.barang_nama || '" kembali berstatus Tersedia.',
-          null, v_klaim.id_laporan, null);
-      end if;
-    end if;
-  end if;
-  return p_hasil;
-end;
-$$;
-revoke all on function public.putuskan_klaim_uc15(uuid, text, text, text[]) from public, anon;
-grant execute on function public.putuskan_klaim_uc15(uuid, text, text, text[]) to authenticated;
+-- F. UC-15 Verifikasi Klaim
+-- Jalankan uc15_02_verifikasi_klaim.sql untuk memasang atau memperbarui definisi UC-15.
 
 -- G. UC-02 Login NRP pada akun belum terverifikasi ------------------------------------------------
 -- Email akun selalu NRP@student.its.ac.id (UC-01), jadi mengembalikannya tidak membuka data baru.

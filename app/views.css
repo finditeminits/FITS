@@ -9,6 +9,11 @@
     pr-[20px] pb-[16px] pl-[20px];
 }
 
+/* Semua header halaman menempel di atas saat isi digulir. */
+.view-header,.home-header,.report-header {
+  @apply sticky top-0 z-30;
+}
+
 .view-header h1 {
   @apply text-[20px] m-0;
 }
@@ -57,7 +62,7 @@
   @apply text-fits-navy;
 }
 
-.report-card,.work-card,.count-card,.stats>div {
+.report-card,.work-card,.stats>div {
   @apply [background:white] [border:1px_solid_#dde1e7];
   @apply rounded-[12px];
 }
@@ -138,50 +143,6 @@
   @apply [border-top:2px_solid_#073a75] text-fits-navy font-semibold;
 }
 
-.officer-nav img {
-  @apply w-[16px] h-[16px];
-}
-
-.officer-header {
-  @apply justify-between;
-}
-
-.profile-icon {
-  @apply w-[32px] h-[32px] rounded-[50%] grid place-items-center [background:#ffffff1a];
-}
-
-.profile-icon img {
-  @apply w-[18px] h-[18px];
-}
-
-.officer-content {
-  @apply py-[12px] px-[16px];
-}
-
-.greeting h2 {
-  @apply text-[20px] mt-0 mr-0 mb-[4px] ml-0;
-}
-
-.greeting p {
-  @apply text-[13px] text-fits-muted m-0;
-}
-
-.count-card {
-  @apply p-[14px] flex items-center gap-[14px];
-}
-
-.count-card strong {
-  @apply text-[30px] text-fits-navy;
-}
-
-.count-card b {
-  @apply text-[13px] flex-1;
-}
-
-.count-card img {
-  @apply w-[20px] h-[20px];
-}
-
 .stats {
   @apply flex gap-[10px];
 }
@@ -197,18 +158,6 @@
 
 .stats span {
   @apply text-[12px] text-fits-muted;
-}
-
-.work-heading {
-  @apply flex items-center justify-between;
-}
-
-.work-heading h2 {
-  @apply text-[16px] m-0;
-}
-
-.work-heading span {
-  @apply text-[11px] text-fits-muted;
 }
 
 .work-card {
@@ -244,10 +193,6 @@
   @apply text-[11px] text-fits-muted leading-[16px] m-0;
 }
 
-.officer-header:has(.back) {
-  @apply justify-start;
-}
-
 .status-detail {
   @apply gap-[8px] py-[10px] px-[16px];
 }
@@ -266,15 +211,6 @@
 
 .claim-card .work-status {
   @apply text-fits-ink text-[12px];
-}
-
-.status-choice {
-  @apply flex items-center gap-[10px] [border:1px_solid_#dde1e7];
-  @apply rounded-[8px] p-[10px] text-[13px];
-}
-
-.status-choice input {
-  @apply w-[16px] h-[16px] [accent-color:#073a75];
 }
 
 .documentation {

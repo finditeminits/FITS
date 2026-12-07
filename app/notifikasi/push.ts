@@ -52,9 +52,11 @@ export async function nonaktifkanPush() {
   const pendaftaran = await navigator.serviceWorker.getRegistration('/fitspush.js');
   const perangkat = await pendaftaran?.pushManager.getSubscription();
   if (!perangkat) return;
-  const { data, error } = await supabase.rpc('atur_perangkat_push_uc09', {
-    p_endpoint: perangkat.endpoint, p_p256dh: null, p_auth: null,
-  });
-  const dibatalkan = await perangkat.unsubscribe().catch(() => false);
-  if ((error || data !== true) && !dibatalkan) throw new Error('Notifikasi perangkat belum berhasil dinonaktifkan.');
+  const [hapusRegistrasi, lepasLangganan] = await Promise.allSettled([
+    supabase.rpc('atur_perangkat_push_uc09', { p_endpoint: perangkat.endpoint, p_p256dh: null, p_auth: null }),
+    perangkat.unsubscribe(),
+  ]);
+  const dihapus = hapusRegistrasi.status === 'fulfilled' && !hapusRegistrasi.value.error && hapusRegistrasi.value.data === true;
+  const dilepas = lepasLangganan.status === 'fulfilled' && lepasLangganan.value;
+  if (!dihapus && !dilepas) throw new Error('Notifikasi perangkat belum berhasil dinonaktifkan.');
 }

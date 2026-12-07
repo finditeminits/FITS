@@ -12,7 +12,7 @@ vi.mock('../supabase', () => ({
   },
 }));
 
-import { putuskanKlaim } from './repository';
+import { periksaNamaKtm, putuskanKlaim } from './repository';
 
 describe('UC-15 nama pada KTM', () => {
   beforeEach(() => { panggilan.length = 0; });
@@ -25,5 +25,11 @@ describe('UC-15 nama pada KTM', () => {
   it('menolak nama kosong sebelum memanggil database', async () => {
     expect(await putuskanKlaim('k1', 'Cocok', '   ', [])).toBe('Isi nama yang tertulis pada KTM pengklaim.');
     expect(panggilan).toHaveLength(0);
+  });
+
+  it('menerima nama yang sama dengan kapitalisasi atau spasi berbeda dan menandai nama berbeda', () => {
+    expect(periksaNamaKtm('  CICI   AYU ', 'Cici Ayu')).toBeNull();
+    expect(periksaNamaKtm('Cici Aji', 'Cici Ayu')).toMatch(/Tunda verifikasi/);
+    expect(periksaNamaKtm('', 'Cici Ayu')).toMatch(/Isi nama/);
   });
 });

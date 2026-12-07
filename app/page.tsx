@@ -9,6 +9,7 @@ import { Bertahap, KartuTautan, Muncul } from './komponen/gerak';
 import { LoncengNotifikasi } from './notifikasi/LoncengNotifikasi';
 import { TemuanTerbaru } from './komponen/temuan-terbaru';
 import { cekPetugas } from './verifikasi-klaim/repository';
+import { tujuanPemulihanDariBeranda } from '../lib/supabase/konfigurasi';
 import './home.css';
 import logo from './logo.png';
 
@@ -27,6 +28,8 @@ export default function Home() {
   const [sesi, setSesi] = useState<'memeriksa' | 'peran' | 'masuk' | 'kosong'>(supabase ? 'memeriksa' : 'masuk');
 
   useEffect(() => {
+    const tujuanPemulihan = tujuanPemulihanDariBeranda(new URL(window.location.href));
+    if (tujuanPemulihan) { window.location.replace(tujuanPemulihan); return; }
     if (!supabase) return;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_, sesiAuth) => {
       setSesi((lama) => sesiAuth?.user ? (lama === 'masuk' ? 'masuk' : 'peran') : 'kosong');

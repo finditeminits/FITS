@@ -41,11 +41,7 @@ export async function masuk(isian: IsianMasuk, next: string | null): Promise<Has
   if (isNRP(identitas)) {
     const { data, error } = await supabase.rpc('email_dari_nrp_uc02', { p_nrp: identitas });
     if (error) return { status: 'galat', pesan: 'Masuk dengan NRP belum tersedia. Gunakan email ITS.' };
-    if (typeof data !== 'string' || !data) {
-      // Alternate 3: NRP tidak terdaftar diperlakukan sama dengan kredensial salah.
-      const { data: sampai } = await supabase.rpc('catat_gagal_masuk_uc02', { p_identitas: identitas });
-      return sampai ? { status: 'ditahan', sampai: String(sampai) } : { status: 'galat', pesan: PESAN_SALAH };
-    }
+    if (typeof data !== 'string' || !data) return { status: 'galat', pesan: PESAN_SALAH };
     email = data;
   } else if (!isEmailITS(identitas) && !(process.env.NODE_ENV === 'development' && identitas === AKUN_UJI)) {
     return { status: 'galat', pesan: PESAN_EMAIL_ITS };
@@ -61,17 +57,25 @@ export async function masuk(isian: IsianMasuk, next: string | null): Promise<Has
     if (error?.code === 'email_not_confirmed' || /not confirmed/i.test(error?.message ?? '')) {
       return { status: 'belum-verifikasi', email };
     }
-    // Alternate 3 dan 5: catat kegagalan; kegagalan ketiga dalam 5 menit menahan akun.
+    if (error?.status === 429) return { status: 'galat', pesan: 'Terlalu banyak permintaan masuk. Tunggu sebentar dan coba lagi.' };
+    if (error?.code !== 'invalid_credentials' && !/invalid login credentials/i.test(error?.message ?? '')) {
+      return { status: 'galat', pesan: 'Belum bisa masuk. Coba lagi beberapa saat lagi.' };
+    }
+    // Alternate 5: SQL hanya mencatat kegagalan untuk akun yang terdaftar.
     const { data: sampai } = await supabase.rpc('catat_gagal_masuk_uc02', { p_identitas: email });
     return sampai ? { status: 'ditahan', sampai: String(sampai) } : { status: 'galat', pesan: PESAN_SALAH };
+  }
+
+  const { data: petugas, error: galatPeran } = await supabase.rpc('is_petugas');
+  if (galatPeran) {
+    await supabase.auth.signOut({ scope: 'local' });
+    return { status: 'galat', pesan: 'Peran akun belum bisa diperiksa. Coba masuk lagi beberapa saat lagi.' };
   }
 
   await supabase.rpc('hapus_gagal_masuk_uc02');
   // UC-09: di komputer bersama, langganan push akun sebelumnya dicabut. Galatnya tidak menggagalkan masuk.
   await lepasLanggananAkunLain().catch(() => undefined);
-  const tujuan = tujuanAman(next);
-  if (tujuan) return { status: 'berhasil', tujuan, idAkun: data.user.id };
   // Alternate 6: akun Petugas menuju Halaman Petugas.
-  const { data: petugas } = await supabase.rpc('is_petugas');
-  return { status: 'berhasil', tujuan: petugas ? '/petugas' : '/', idAkun: data.user.id };
+  const tujuan = petugas ? '/petugas' : tujuanAman(next) ?? '/';
+  return { status: 'berhasil', tujuan, idAkun: data.user.id };
 }

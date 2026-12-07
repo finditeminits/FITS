@@ -12,6 +12,13 @@ export const PILIHAN_BUKTI_PENGUAT = [
   'Nama pengaju tertera pada kartu di dalam dompet.',
 ];
 
+export function periksaNamaKtm(namaKtm: string, namaPengaju: string): string | null {
+  const rapikan = (nama: string) => nama.trim().replace(/\s+/g, ' ').toLowerCase();
+  if (!rapikan(namaKtm)) return 'Isi nama yang tertulis pada KTM pengklaim.';
+  if (rapikan(namaKtm) !== rapikan(namaPengaju)) return 'Nama pada KTM tidak sesuai. Tunda verifikasi sampai pengklaim membawa identitas yang sesuai.';
+  return null;
+}
+
 // Alt UC-15: beberapa Pengguna mengklaim Barang yang sama. Tampil hanya bila klaim Diajukan lebih dari satu;
 // null bila kunci klaim_diajukan belum ada di respons (SQL belum diterapkan) sehingga halaman memakai klaim_lain.
 export function daftarKlaimSebarang(data: { klaim_diajukan?: KlaimSebarang[] }): KlaimSebarang[] | null {

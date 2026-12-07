@@ -213,7 +213,10 @@ begin
   if v_laporan.batas_penyerahan <= clock_timestamp() then
     raise exception 'Batas penyerahan barang sudah lewat';
   end if;
-  if nullif(trim(coalesce(p_catatan_isi, '')), '') is null then
+  if v_laporan.id_pos_drop_off is null then
+    raise exception 'Tetapkan Pos Drop-off sebelum menerima barang';
+  end if;
+  if nullif(btrim(coalesce(p_catatan_isi, ''), E' \t\n\r'), '') is null then
     raise exception 'Isi catatan isi Barang';
   end if;
   select count(*) filter (where pv.status::text = 'Diganti'), count(*) filter (where pv.status::text = 'Draf')

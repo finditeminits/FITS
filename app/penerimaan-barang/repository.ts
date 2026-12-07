@@ -59,9 +59,10 @@ export function adaMenungguGanti(pertanyaan: PertanyaanValidasi[]): boolean {
   return pertanyaan.some((p) => p.status === 'Diganti');
 }
 
-// Pertanyaan yang masih menunggu diganti penemu menahan tombol Terima Barang.
-export function bisaDiterima(laporan: DataPenerimaan): boolean {
+export function bisaDiterima(laporan: DataPenerimaan, sekarang = new Date()): boolean {
   return laporan.status_laporan === 'Menunggu Penyerahan'
+    && !!laporan.id_pos_drop_off
+    && !lewatBatas(laporan.batas_penyerahan, sekarang)
     && laporan.pertanyaan.length === 2
     && laporan.pertanyaan.every((p) => p.status === 'Draf');
 }
@@ -73,7 +74,8 @@ export async function terimaBarang(id: string, catatanIsi: string): Promise<{ no
   if (galat) return { galat };
   const { data, error } = await supabase.rpc('terima_barang_uc11', { p_id: id, p_catatan_isi: catatanIsi.trim() });
   if (error) return { galat: error.message };
-  return { nomor: String(data) };
+  if (typeof data !== 'string' || !data) return { galat: 'Hasil penerimaan belum bisa dipastikan. Periksa status laporan.' };
+  return { nomor: data };
 }
 
 // Penemu: pertanyaan laporannya sendiri yang diminta Petugas untuk diganti.

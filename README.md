@@ -4,7 +4,7 @@ FITS menggunakan Next.js, React, TypeScript, Tailwind CSS, dan Supabase.
 
 Jalankan `npm install`, lalu `npm run dev`.
 
-Untuk fitur UC-05, salin `.env.example` menjadi `.env.local` dan isi URL serta publishable key proyek Supabase. Masuk menggunakan akun Supabase Auth melalui `/masuk`, lalu buat laporan melalui `/lapor-hilang`. Laporan yang tersimpan dapat dilihat di `/lapor-hilang/laporan`.
+Untuk fitur UC-05, salin `.env.example` menjadi `.env.local` dan isi URL serta publishable key proyek Supabase. Masuk menggunakan akun Supabase Auth melalui `/masuk`, lalu buat laporan melalui `/lapor-hilang`. Laporan yang tersimpan dapat dilihat di `/laporan`.
 
 Penyimpanan foto UC-05 membutuhkan bucket privat `foto-kehilangan` dan kebijakan Storage. Tampilan `/laporan` masih menggunakan data contoh.
 

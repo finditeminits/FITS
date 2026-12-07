@@ -114,6 +114,8 @@ as $$
 declare
   v_petugas uuid := (select auth.uid());
   v_data record;
+  v_tipe_berkas text;
+  v_ukuran_berkas text;
 begin
   if not public.is_petugas() then
     raise exception 'Halaman ini khusus untuk Petugas';
@@ -131,6 +133,12 @@ begin
   if v_data.id_pengaju = v_petugas then
     raise exception 'Petugas tidak dapat menyerahkan barang dari klaimnya sendiri';
   end if;
+  if v_data.status_laporan = 'Selesai' and exists (
+    select 1 from public.serah_terima
+    where id_klaim = p_id_klaim and id_petugas = v_petugas and jenis_dokumentasi = p_jenis and berkas = p_berkas
+  ) then
+    return v_data.nomor_laporan;
+  end if;
   if v_data.status <> 'Terverifikasi' or v_data.status_laporan <> 'Diklaim' then
     raise exception 'Pembaruan status hanya untuk laporan Diklaim dengan klaim yang sudah terverifikasi';
   end if;
@@ -139,10 +147,22 @@ begin
     raise exception 'Pilih jenis dokumentasi';
   end if;
   if nullif(trim(coalesce(p_berkas, '')), '') is null
-     or split_part(p_berkas, '/', 1) <> v_petugas::text
-     or not exists (select 1 from storage.objects o
-                    where o.bucket_id = 'dokumentasi-serah-terima' and o.name = p_berkas) then
+     or split_part(p_berkas, '/', 1) <> v_petugas::text then
     raise exception 'Dokumentasi Serah Terima wajib diunggah';
+  end if;
+  select o.metadata ->> 'mimetype', o.metadata ->> 'size' into v_tipe_berkas, v_ukuran_berkas
+    from storage.objects o
+    where o.bucket_id = 'dokumentasi-serah-terima' and o.name = p_berkas
+    for update;
+  if not found then
+    raise exception 'Dokumentasi Serah Terima wajib diunggah';
+  end if;
+  if (case when v_ukuran_berkas ~ '^[0-9]{1,7}$' then v_ukuran_berkas::integer not between 1 and 5242880 else true end)
+     or coalesce(v_tipe_berkas, '') not in ('image/jpeg', 'image/png', 'image/webp', 'application/pdf') then
+    raise exception 'Dokumentasi harus JPG, PNG, WebP, atau PDF, maksimal 5 MB';
+  end if;
+  if p_jenis = 'Foto Penyerahan' and v_tipe_berkas = 'application/pdf' then
+    raise exception 'Foto penyerahan harus berupa gambar JPG, PNG, atau WebP';
   end if;
 
   insert into public.serah_terima (id_klaim, id_petugas, jenis_dokumentasi, berkas)

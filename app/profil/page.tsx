@@ -3,8 +3,9 @@
 // UC-04 Mengelola Profil: Halaman Profil (data akun beserta menu pengaturan).
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { KepalaHalaman, NavBawah } from '../komponen/umum';
+import { KepalaHalaman, NavBawah, NavPetugas } from '../komponen/umum';
 import PopupKeluar from '../komponen/popup-keluar';
+import { supabase } from '../supabase';
 import { ambilProfil, namaPeran } from './repository';
 import type { HasilProfil } from './types';
 
@@ -21,14 +22,20 @@ export default function HalamanProfil() {
 
   useEffect(() => {
     let aktif = true;
+    const langganan = supabase?.auth.onAuthStateChange((event) => {
+      if (event !== 'SIGNED_OUT') return;
+      aktif = false;
+      setHasil({ status: 'belum-masuk' });
+    });
     void ambilProfil().then((h) => { if (aktif) setHasil(h); });
-    return () => { aktif = false; };
+    return () => { aktif = false; langganan?.data.subscription.unsubscribe(); };
   }, []);
 
   const profil = hasil?.status === 'ok' ? hasil.profil : null;
+  const petugas = profil?.peran === 'petugas';
 
   return <main className="view-phone uc04">
-    <KepalaHalaman judul="Profil" labelKembali="Kembali ke Beranda" />
+    <KepalaHalaman judul="Profil" kembali={petugas ? '/petugas' : '/'} labelKembali={petugas ? 'Kembali ke Halaman Petugas' : 'Kembali ke Beranda'} />
     <section className="view-content">
       {!hasil && <p className="m-0 text-xs text-gray-500" role="status">Memuat profil...</p>}
       {hasil?.status === 'belum-masuk' && <div className="flex flex-col items-stretch gap-2.5 py-6 text-center text-[13px] text-gray-600">
@@ -65,7 +72,7 @@ export default function HalamanProfil() {
         </div>
       </>}
     </section>
-    {popupKeluar && <PopupKeluar onBatal={() => setPopupKeluar(false)} />}
-    <NavBawah aktif="Profil" />
+    {popupKeluar && <PopupKeluar asal={petugas ? '/petugas' : '/profil'} onBatal={() => setPopupKeluar(false)} />}
+    {petugas ? <NavPetugas aktif="Profil" /> : <NavBawah aktif="Profil" />}
   </main>;
 }

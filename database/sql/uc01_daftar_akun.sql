@@ -50,11 +50,6 @@ begin
   if v_email <> (v_nrp || '@student.its.ac.id') then
     raise exception 'Gunakan email mahasiswa yang sesuai NRP.';
   end if;
-  -- NRP yang tertahan akun lain yang tidak pernah diverifikasi lebih dari 24 jam dilepas.
-  delete from public.profil p
-    using auth.users u
-    where p.nrp = v_nrp and u.id = p.id and u.id <> new.id
-      and u.email_confirmed_at is null and u.created_at < now() - interval '24 hours';
   insert into public.profil (id, nama, nrp) values (new.id, v_nama, v_nrp);
   return new;
 end;
@@ -66,7 +61,7 @@ create trigger buat_profil_uc01
   for each row execute function public.buat_profil_uc01();
 
 -- Dipanggil halaman /uc01 sebelum signUp: apakah NRP sudah dipakai akun lain?
--- Akun yang tidak diverifikasi lebih dari 24 jam tidak lagi menahan NRP-nya.
+-- NRP tetap terpakai selama profil masih terdaftar, termasuk sebelum verifikasi.
 create or replace function public.nrp_terpakai_uc01(p_nrp text)
 returns boolean
 language sql
@@ -76,9 +71,7 @@ set search_path = ''
 as $$
   select exists (
     select 1 from public.profil p
-    join auth.users u on u.id = p.id
     where p.nrp = trim(p_nrp)
-      and (u.email_confirmed_at is not null or u.created_at >= now() - interval '24 hours')
   );
 $$;
 

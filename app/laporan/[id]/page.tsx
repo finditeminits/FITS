@@ -4,6 +4,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
+import { NavBawah } from '../../komponen/umum';
 import { usePesanSekali } from '../../komponen/pesan-sekali';
 import { alamatFoto, ambilDetailLaporan, ambilLaporanTerkait, isKadaluarsa, isMendekatiKadaluarsa, tanggal, waktu, warnaStatus } from '../repository';
 import type { DetailLaporan, Hasil, JenisLaporan, LaporanTerkait } from '../types';
@@ -39,6 +40,7 @@ function Detail() {
   }, [jenis, id]);
 
   const laporan = hasil?.status === 'ok' ? hasil.data : null;
+  const sudahKadaluarsa = laporan != null && isKadaluarsa(laporan);
   const riwayat = laporan?.riwayat ?? [];
   // Riwayat ringkas hanya menampilkan entri terakhir; riwayat lengkap menampilkan semuanya.
   const riwayatTampil = riwayatLengkap ? riwayat : riwayat.slice(-1);
@@ -52,7 +54,7 @@ function Detail() {
       {hasil?.status === 'ok' && !laporan && <p className="no-results">Laporan tidak ditemukan di Laporan Saya.</p>}
       {/* Tanggal diambil dari data laporan, bukan dari alamat halaman. */}
       {pesan.diperpanjang && laporan?.tanggal_kadaluarsa && <p className="m-0 rounded-lg border border-green-200 bg-green-100 px-3 py-2.5 text-[13px] font-semibold text-green-800" role="status">Laporan berhasil diperpanjang sampai {tanggal(laporan.tanggal_kadaluarsa)}</p>}
-      {kadaluarsaSaatPerpanjang && <p className="m-0 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] text-red-700" role="alert">Laporan sudah melewati Tanggal Kadaluarsa. <Link href="/lapor-hilang" className="font-bold text-[#073a75]">Buat laporan kehilangan baru.</Link></p>}
+      {hasil && kadaluarsaSaatPerpanjang && !sudahKadaluarsa && <p className="m-0 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] text-red-700" role="alert">Laporan sudah melewati Tanggal Kadaluarsa. <Link href="/lapor-hilang" className="font-bold text-[#073a75]">Buat laporan kehilangan baru.</Link></p>}
       {laporan && <>
         <article className="detail-card"><div className="report-top">
           <img className="report-photo" src={foto ?? '/uc08/no-photo.svg'} alt={laporan.barang_nama} />
@@ -65,7 +67,7 @@ function Detail() {
           <div><strong>Masa Aktif Laporan Hampir Berakhir</strong><span>Tinggal {laporan.sisa_hari} hari. Perpanjang agar laporan tetap aktif.</span>
             <Link href={`/perpanjang-laporan/${laporan.id}`} className="inline-grid min-h-9 place-items-center rounded-lg bg-[#ffcc29] px-3.5 text-[13px] font-bold text-gray-800 no-underline">Perpanjang Laporan</Link></div>
         </article>}
-        {isKadaluarsa(laporan) && <article className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 [&_img]:h-5 [&_img]:w-5 [&_div]:flex [&_div]:flex-col [&_div]:items-start [&_div]:gap-1.5 [&_strong]:text-[13px] [&_span]:text-[11px] [&_span]:text-gray-600">
+        {sudahKadaluarsa && <article role={kadaluarsaSaatPerpanjang ? 'alert' : undefined} className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 [&_img]:h-5 [&_img]:w-5 [&_div]:flex [&_div]:flex-col [&_div]:items-start [&_div]:gap-1.5 [&_strong]:text-[13px] [&_span]:text-[11px] [&_span]:text-gray-600">
           <img src="/uc08/jam-peringatan.svg" alt="" />
           <div><strong>Laporan Sudah Kadaluarsa</strong><span>Laporan yang kadaluarsa tidak bisa diperpanjang.</span>
             <Link href="/lapor-hilang" className="inline-grid min-h-9 place-items-center rounded-lg bg-[#ffcc29] px-3.5 text-[13px] font-bold text-gray-800 no-underline">Buat Laporan Baru</Link></div>
@@ -77,7 +79,7 @@ function Detail() {
             <div><span>Kategori</span><strong>{laporan.barang_kategori}</strong></div>
             <div><span>{laporan.jenis === 'Kehilangan' ? 'Tanggal kehilangan' : 'Tanggal ditemukan'}</span><strong>{tanggal(laporan.tanggal)}</strong></div>
           </div>
-          <div><span>{laporan.jenis === 'Kehilangan' ? 'Rute kehilangan' : 'Lokasi ditemukan'}</span><strong>{laporan.lokasi || '—'}</strong></div>
+          <div><span>{laporan.jenis === 'Kehilangan' ? 'Rute kehilangan' : 'Lokasi ditemukan'}</span><strong>{laporan.lokasi || '-'}</strong></div>
           {laporan.deskripsi && <div><span>Deskripsi</span><strong>{laporan.deskripsi}</strong></div>}
           <div><span>Tanggal dilaporkan</span><strong>{waktu(laporan.created_at)}</strong></div>
           {laporan.jenis === 'Kehilangan' && <div className="detail-number"><span>Aktif sampai</span><strong>{tanggal(laporan.tanggal_kadaluarsa)}</strong></div>}
@@ -91,7 +93,7 @@ function Detail() {
         {laporan.jenis === 'Temuan' && laporan.status_laporan === 'Menunggu Penyerahan' && <article className="handover-notice">
           <img src="/uc08/1d73d.svg" alt="" />
           <div><strong>Antar barang ke pos sebelum batas waktu</strong><span>{laporan.pos_drop_off ?? 'Pos Drop-off'}</span>
-            <b>{laporan.batas_penyerahan ? waktu(laporan.batas_penyerahan) : '—'}</b></div>
+            <b>{laporan.batas_penyerahan ? waktu(laporan.batas_penyerahan) : '-'}</b></div>
         </article>}
 
         {terkait?.status === 'galat' && <p role="status" className="no-results">{terkait.pesan}</p>}
@@ -115,16 +117,17 @@ function Detail() {
 
         <article className="detail-card history-card">
           <h2>Riwayat Status</h2>
-          {riwayatTampil.map((r, i) => <div className={'history-item' + (r.status === 'Kadaluarsa' ? ' !text-red-700 [&_strong]:!text-red-700' : '')} key={i}>
+          <div id="riwayat-status-laporan">{riwayatTampil.map((r, i) => <div className={'history-item' + (r.status === 'Kadaluarsa' ? ' !text-red-700 [&_strong]:!text-red-700' : '')} key={i}>
             <img src="/uc08/92b85.svg" alt="" />
-            <div><strong>{r.keterangan}</strong><p>{waktu(r.waktu)} — {r.aktor}</p>{r.catatan && <p>Catatan: {r.catatan}</p>}</div>
-          </div>)}
-          {riwayat.length > 1 && <button className="history-button" onClick={() => setRiwayatLengkap(!riwayatLengkap)}>
+            <div><strong>{r.keterangan}</strong><p>{waktu(r.waktu)} - {r.aktor}</p>{r.catatan && <p>Catatan: {r.catatan}</p>}</div>
+          </div>)}</div>
+          {riwayat.length > 1 && <button type="button" className="history-button" aria-expanded={riwayatLengkap} aria-controls="riwayat-status-laporan" onClick={() => setRiwayatLengkap(lengkap => !lengkap)}>
             {riwayatLengkap ? 'Sembunyikan Riwayat' : 'Lihat Riwayat Lengkap'}<img src="/uc08/9221c.svg" alt="" />
           </button>}
         </article>
       </>}
     </section>
+    <NavBawah aktif="Laporan" />
   </main>;
 }
 

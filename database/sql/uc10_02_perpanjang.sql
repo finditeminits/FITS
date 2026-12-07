@@ -26,17 +26,15 @@ end $$;
 
 -- Masa aktif. Definisi tanggal_kadaluarsa sama dengan uc08 dan uc09.
 alter table public.laporan_kehilangan
-  add column if not exists tanggal_kadaluarsa date
-  default ((now() at time zone 'Asia/Jakarta')::date + 30);
+  add column if not exists tanggal_kadaluarsa date;
+alter table public.laporan_kehilangan
+  alter column tanggal_kadaluarsa set default ((now() at time zone 'Asia/Jakarta')::date + 30);
 alter table public.laporan_kehilangan
   add column if not exists terakhir_diperpanjang timestamptz;
--- Saat kolom ditambahkan, default now() mengisi laporan lama dengan tanggal hari itu + 30,
--- bukan tanggal pembuatan + 30. Laporan yang belum pernah diperpanjang dikembalikan ke
--- tanggal pembuatan + 30. Aman dijalankan ulang; laporan yang sudah diperpanjang tidak diubah.
+-- Isi tanggal laporan lama yang masih kosong dan pertahankan tanggal yang sudah tersimpan.
 update public.laporan_kehilangan k
   set tanggal_kadaluarsa = (k.created_at at time zone 'Asia/Jakarta')::date + 30
-  where (to_jsonb(k) ->> 'terakhir_diperpanjang') is null
-    and k.tanggal_kadaluarsa is distinct from (k.created_at at time zone 'Asia/Jakarta')::date + 30;
+  where k.tanggal_kadaluarsa is null;
 create index if not exists laporan_kehilangan_kadaluarsa_idx on public.laporan_kehilangan (tanggal_kadaluarsa);
 
 -- Status Kadaluarsa menjadi status yang sah untuk laporan kehilangan (uc05 hanya Aktif/Batal).
@@ -70,7 +68,7 @@ set search_path = ''
 as $$
 declare
   v_user uuid := (select auth.uid());
-  v_hari_ini date := (now() at time zone 'Asia/Jakarta')::date;
+  v_hari_ini date;
   v_laporan record;
   v_baru date;
 begin
@@ -85,10 +83,13 @@ begin
     raise exception 'Laporan tidak ditemukan';
   end if;
   -- alt [kadaluarsa = true]
-  if v_laporan.status = 'Kadaluarsa' or v_laporan.tanggal_kadaluarsa < v_hari_ini then
+  v_hari_ini := (clock_timestamp() at time zone 'Asia/Jakarta')::date;
+  if v_laporan.status = 'Kadaluarsa'
+     or (v_laporan.status = 'Aktif' and v_laporan.tanggal_kadaluarsa < v_hari_ini) then
     raise exception 'Laporan sudah kadaluarsa, buat laporan baru';
   end if;
-  if v_laporan.status <> 'Aktif' or v_laporan.tanggal_kadaluarsa - v_hari_ini > 3 then
+  if v_laporan.status <> 'Aktif' or v_laporan.tanggal_kadaluarsa is null
+     or v_laporan.tanggal_kadaluarsa - v_hari_ini > 3 then
     raise exception 'Laporan belum bisa diperpanjang';
   end if;
   if p_durasi is null or p_durasi not in (7, 14, 30) then
@@ -96,7 +97,7 @@ begin
   end if;
 
   update public.laporan_kehilangan
-    set tanggal_kadaluarsa = tanggal_kadaluarsa + p_durasi, terakhir_diperpanjang = now()
+    set tanggal_kadaluarsa = tanggal_kadaluarsa + p_durasi, terakhir_diperpanjang = clock_timestamp()
     where id = p_id
     returning tanggal_kadaluarsa into v_baru;
   insert into public.riwayat_status_laporan (jenis_laporan, id_laporan, status, keterangan, id_pengubah, catatan)
@@ -114,18 +115,27 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_jumlah integer;
+  v_jumlah integer := 0;
+  v_laporan record;
 begin
-  with diubah as (
+  for v_laporan in
     update public.laporan_kehilangan
       set status_laporan = 'Kadaluarsa'
       where status_laporan = 'Aktif' and tanggal_kadaluarsa < (now() at time zone 'Asia/Jakarta')::date
         and ((select auth.uid()) is null or id_pembuat = (select auth.uid()))
-      returning id
-  )
-  insert into public.riwayat_status_laporan (jenis_laporan, id_laporan, status, keterangan)
-    select 'Kehilangan', id, 'Kadaluarsa', 'Masa aktif laporan berakhir' from diubah;
-  get diagnostics v_jumlah = row_count;
+      returning id, id_pembuat, barang_nama
+  loop
+    insert into public.riwayat_status_laporan (jenis_laporan, id_laporan, status, keterangan)
+      values ('Kehilangan', v_laporan.id, 'Kadaluarsa', 'Masa aktif laporan berakhir');
+    if v_laporan.id_pembuat is not null
+       and to_regprocedure('public.buat_notifikasi(uuid,text,text,uuid,uuid,uuid)') is not null then
+      perform public.buat_notifikasi(v_laporan.id_pembuat, 'Perubahan Status',
+        'Laporan kehilangan "' || v_laporan.barang_nama || '" sudah melewati Tanggal Kadaluarsa. '
+          || 'Buat laporan baru bila barang belum ditemukan.',
+        v_laporan.id, null, null);
+    end if;
+    v_jumlah := v_jumlah + 1;
+  end loop;
   return v_jumlah;
 end;
 $$;

@@ -21,7 +21,7 @@ const laporan: LaporanTemuan = {
   tanggalPenemuan: '2026-09-21',
   deskripsi: 'Dompet ditemukan di area DSI Lantai 2.',
   statusLaporan: 'Tersedia',
-  posDropOff: { id: 'pos-1', nama: 'Pos SKK — Gedung DSI' },
+  posDropOff: { id: 'pos-1', nama: 'Pos SKK - Gedung DSI' },
 };
 
 const daftar: InfoPublik[] = [

@@ -33,14 +33,8 @@ export default function HalamanJawabanVerifikasi() {
       }
 
       const repo = ambilRepositori();
-      const [laporan, klaimLama, pertanyaan] = await Promise.all([
-        repo.ambilLaporanPublik(id), repo.cariKlaimDiajukan(id), repo.ambilPertanyaan(id),
-      ]);
+      const laporan = await repo.ambilLaporanPublik(id);
       if (!aktif) return;
-      if (klaimLama) {
-        router.replace(`/status-klaim/${encodeURIComponent(klaimLama.nomorPengajuanKlaim)}?sudah=1`);
-        return;
-      }
       if (!laporan || !isDapatDiklaim(laporan.info.statusLaporan)) {
         setGalat('Barang ini belum dapat diklaim.');
         return;
@@ -49,6 +43,14 @@ export default function HalamanJawabanVerifikasi() {
         setGalat('Kamu tidak dapat mengklaim barang dari laporanmu sendiri.');
         return;
       }
+      const klaimLama = await repo.cariKlaimDiajukan(id);
+      if (!aktif) return;
+      if (klaimLama) {
+        router.replace(`/status-klaim/${encodeURIComponent(klaimLama.nomorPengajuanKlaim)}?sudah=1`);
+        return;
+      }
+      const pertanyaan = await repo.ambilPertanyaan(id);
+      if (!aktif) return;
       if (pertanyaan.length !== 2) {
         setGalat('Pertanyaan verifikasi untuk barang ini belum tersedia.');
         return;

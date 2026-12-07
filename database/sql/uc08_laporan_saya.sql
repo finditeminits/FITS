@@ -27,15 +27,13 @@ end $$;
 
 -- Masa aktif laporan kehilangan. Definisi sama dengan uc09 dan uc10_02.
 alter table public.laporan_kehilangan
-  add column if not exists tanggal_kadaluarsa date
-  default ((now() at time zone 'Asia/Jakarta')::date + 30);
--- Saat kolom ditambahkan, default now() mengisi laporan lama dengan tanggal hari itu + 30,
--- bukan tanggal pembuatan + 30. Laporan yang belum pernah diperpanjang dikembalikan ke
--- tanggal pembuatan + 30. Aman dijalankan ulang; laporan yang sudah diperpanjang tidak diubah.
+  add column if not exists tanggal_kadaluarsa date;
+alter table public.laporan_kehilangan
+  alter column tanggal_kadaluarsa set default ((now() at time zone 'Asia/Jakarta')::date + 30);
+-- Isi tanggal laporan lama yang masih kosong dan pertahankan tanggal yang sudah tersimpan.
 update public.laporan_kehilangan k
   set tanggal_kadaluarsa = (k.created_at at time zone 'Asia/Jakarta')::date + 30
-  where (to_jsonb(k) ->> 'terakhir_diperpanjang') is null
-    and k.tanggal_kadaluarsa is distinct from (k.created_at at time zone 'Asia/Jakarta')::date + 30;
+  where k.tanggal_kadaluarsa is null;
 
 -- Daftar Laporan Saya: gabungan laporan kehilangan dan temuan milik akun yang masuk.
 -- p_status dan p_jenis boleh null (tanpa saringan).
@@ -130,17 +128,17 @@ begin
   end if;
 
   -- Entri pertama "Laporan dibuat", lalu riwayat yang tercatat. Pengubah kosong = Sistem.
-  select jsonb_agg(r order by r.waktu) into v_riwayat
+  select jsonb_agg(to_jsonb(r) - 'urutan' - 'id' order by r.waktu, r.urutan, r.id) into v_riwayat
   from (
     select 'Laporan dibuat'::text as keterangan, null::text as status, null::text as catatan,
-           v_dibuat as waktu, 'Pengguna'::text as aktor
+           v_dibuat as waktu, 'Pengguna'::text as aktor, 0 as urutan, null::uuid as id
     union all
     select rs.keterangan, rs.status, rs.catatan, rs.created_at,
            case
              when rs.id_pengubah is null then 'Sistem'
              when rs.id_pengubah = v_user then 'Pengguna'
              else 'Petugas'
-           end
+           end, 1, rs.id
     from public.riwayat_status_laporan rs
     where rs.jenis_laporan = p_jenis and rs.id_laporan = p_id
   ) r;

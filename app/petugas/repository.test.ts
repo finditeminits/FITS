@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { jenisPratinjau, NAV_PETUGAS, ringkasJumlah } from './repository';
+import { NAV_PETUGAS } from '../komponen/navigasi-petugas';
+import { jenisPratinjau, periksaDokumentasi, ringkasJumlah } from './repository';
 
 describe('UC-16 jenis pratinjau dokumentasi serah terima', () => {
   it('gambar yang diizinkan -> gambar', () => {
@@ -15,10 +16,34 @@ describe('UC-16 jenis pratinjau dokumentasi serah terima', () => {
   });
 });
 
+describe('Validasi dokumentasi UC-16', () => {
+  it('menandai berkas yang belum diunggah setelah Petugas memilih jenis dan status', () => {
+    expect(periksaDokumentasi('Selesai', 'Foto Penyerahan', null)).toEqual({
+      berkas: 'Dokumentasi Serah Terima wajib diunggah.',
+    });
+  });
+
+  it('menerima tanda tangan digital berupa berkas PDF yang valid', () => {
+    const berkas = new File(['tanda tangan uji'], 'tanda-tangan.pdf', { type: 'application/pdf' });
+    expect(periksaDokumentasi('Selesai', 'Tanda Tangan Digital', berkas)).toEqual({});
+  });
+
+  it('meminta gambar untuk dokumentasi Foto Penyerahan walaupun PDF bisa untuk tanda tangan', () => {
+    const pdf = new File(['uji'], 'serah-terima.pdf', { type: 'application/pdf' });
+    const jpg = new File(['uji'], 'serah-terima.jpg', { type: 'image/jpeg' });
+    expect(periksaDokumentasi('Selesai', 'Foto Penyerahan', pdf).berkas).toMatch(/harus berupa gambar/);
+    expect(periksaDokumentasi('Selesai', 'Foto Penyerahan', jpg)).toEqual({});
+  });
+});
+
 describe('Navigasi Halaman Petugas (UC-02 alternate 6)', () => {
-  it('tidak ada menu yang membawa Petugas ke Beranda mahasiswa', () => {
-    expect(NAV_PETUGAS.map((m) => m.href)).not.toContain('/');
-    expect(NAV_PETUGAS.find((m) => m.label === 'Beranda')?.href).toBe('/petugas');
+  it('mengarahkan setiap tab Petugas ke tujuan yang berbeda dan sesuai labelnya', () => {
+    expect(NAV_PETUGAS.map(({ label, href }) => [label, href])).toEqual([
+      ['Ringkasan', '/petugas'],
+      ['Serah Terima', '/petugas?tab=serah-terima'],
+      ['Verifikasi Klaim', '/verifikasi-klaim'],
+      ['Profil', '/profil'],
+    ]);
   });
 });
 

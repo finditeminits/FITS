@@ -17,7 +17,8 @@ export async function ambilLaporan(id: string): Promise<LaporanPerpanjangan | nu
 
 // Tombol Perpanjang hanya tersedia untuk laporan Aktif yang tinggal 0-3 hari.
 export function bolehDiperpanjang(laporan: LaporanPerpanjangan): boolean {
-  return laporan.status_laporan === 'Aktif' && laporan.sisa_hari >= 0 && laporan.sisa_hari <= 3;
+  return laporan.status_laporan === 'Aktif' && laporan.sisa_hari != null
+    && laporan.sisa_hari >= 0 && laporan.sisa_hari <= 3;
 }
 
 // Tanggal kadaluarsa baru untuk tiap pilihan durasi, ditampilkan sebelum konfirmasi.
@@ -33,9 +34,15 @@ export function pilihanDurasi(laporan: LaporanPerpanjangan): PilihanDurasi[] {
 export async function perpanjang(id: string, durasi: number, catatan: string): Promise<HasilPerpanjang> {
   if (!supabase) return { status: 'galat', pesan: 'Konfigurasi Supabase belum tersedia.' };
   if (!DURASI_PERPANJANGAN.includes(durasi)) return { status: 'galat', pesan: 'Pilih durasi perpanjangan.' };
-  const { data, error } = await supabase.rpc('perpanjang_laporan_uc10', { p_id: id, p_durasi: durasi, p_catatan: catatan.trim() || null });
-  if (error) return { status: 'galat', pesan: error.message };
-  return { status: 'berhasil', tanggalBaru: formatTanggal(String(data)) };
+  const pesanGagal = 'Perpanjangan belum bisa disimpan. Coba lagi.';
+  try {
+    const { data, error } = await supabase.rpc('perpanjang_laporan_uc10', { p_id: id, p_durasi: durasi, p_catatan: catatan.trim() || null });
+    if (error) return { status: 'galat', pesan: error.code === 'P0001' ? error.message : pesanGagal };
+    if (typeof data !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return { status: 'galat', pesan: pesanGagal };
+    return { status: 'berhasil', tanggalBaru: formatTanggal(data) };
+  } catch {
+    return { status: 'galat', pesan: pesanGagal };
+  }
 }
 
 export function formatTanggal(nilai: string): string {
@@ -44,7 +51,7 @@ export function formatTanggal(nilai: string): string {
 
 // RPC menolak laporan yang sudah lewat tanggal: 'Laporan sudah kadaluarsa, buat laporan baru'.
 export function isGalatKadaluarsa(pesan: string): boolean {
-  return /kadaluarsa/i.test(pesan);
+  return /^Laporan sudah kadaluarsa\b/i.test(pesan);
 }
 
 export function urlDetailLaporan(id: string): string {

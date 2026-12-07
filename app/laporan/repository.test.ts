@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { keadaanDaftarLaporan } from './repository';
+import { isKadaluarsa, isMendekatiKadaluarsa, keadaanDaftarLaporan } from './repository';
+
+describe('UC-08 peringatan masa aktif', () => {
+  it.each(['Selesai', 'Batal'])('tidak menampilkan peringatan untuk laporan %s ketika tanggal lamanya telah lewat', (status_laporan) => {
+    const laporan = { jenis: 'Kehilangan' as const, status_laporan, sisa_hari: -1 };
+    expect(isKadaluarsa(laporan)).toBe(false);
+    expect(isMendekatiKadaluarsa(laporan)).toBe(false);
+  });
+
+  it('membedakan hari terakhir dari hari setelah batas masa aktif', () => {
+    const laporan = { jenis: 'Kehilangan' as const, status_laporan: 'Aktif', sisa_hari: 0 };
+    expect(isMendekatiKadaluarsa(laporan)).toBe(true);
+    expect(isKadaluarsa(laporan)).toBe(false);
+    expect(isKadaluarsa({ ...laporan, sisa_hari: -1 })).toBe(true);
+  });
+});
 
 describe('UC-08 keadaan daftar Laporan Saya', () => {
   it('menampilkan daftar bila ada laporan yang tampil', () => {

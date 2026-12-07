@@ -25,6 +25,7 @@ create table if not exists fits_push.antrean (
   primary key (id_notifikasi, id_perangkat)
 );
 create index if not exists antrean_jadwal_idx on fits_push.antrean (jadwal) where hasil is null;
+alter table fits_push.antrean add column if not exists gagal_terakhir timestamptz;
 
 create or replace function public.kunci_push_uc09()
 returns text language sql stable security definer set search_path = ''
@@ -123,7 +124,13 @@ returns void language plpgsql security definer set search_path = ''
 as $$
 begin
   perform 1 from public.notifikasi where id = p_notifikasi for update;
-  update fits_push.antrean set hasil = case when p_hasil = 'Terkirim' then 'Terkirim' else 'Gagal' end
+  update fits_push.antrean
+    set hasil = case
+          when p_hasil = 'Terkirim' then 'Terkirim'
+          when p_hasil = 'Coba lagi' and p_percobaan < 3 then null
+          else 'Gagal'
+        end,
+        gagal_terakhir = case when p_hasil = 'Terkirim' then gagal_terakhir else now() end
     where id_notifikasi = p_notifikasi and id_perangkat = p_perangkat and percobaan = p_percobaan and hasil is null;
   if not found then return; end if;
 

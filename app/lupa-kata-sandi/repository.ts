@@ -3,12 +3,13 @@
 // tautan lama tidak berlaku lagi setelah tautan baru dikirim.
 import { isEmailITS, isKataSandiValid, PANJANG_MINIMAL_SANDI, PESAN_EMAIL_ITS } from '../daftar/repository';
 import { buatKlienPemulihan, supabase } from '../supabase';
+import { RUTE_RESET_KATA_SANDI } from '../../lib/supabase/konfigurasi';
 import type { GalatSandiBaru, IsianSandiBaru } from './types';
 
 // Tautan Pemulihan di email mengarah ke Halaman Reset Kata Sandi. Alamat ini harus terdaftar di
 // Supabase Auth > URL Configuration > Redirect URLs. Alamat lama /uc03/reset tetap dialihkan oleh next.config.mjs.
 function alamatReset(): string {
-  return `${window.location.origin}/lupa-kata-sandi/reset`;
+  return `${window.location.origin}${RUTE_RESET_KATA_SANDI}`;
 }
 
 export function periksaEmail(email: string): string | null {
@@ -21,15 +22,12 @@ export function periksaEmail(email: string): string | null {
 // Alternate 2: email yang tidak terdaftar mendapat pesan yang sama; Supabase tidak mengirim apa pun.
 // Alternate 3: kirim ulang memakai fungsi yang sama; tautan sebelumnya tidak berlaku lagi.
 export async function kirimTautanPemulihan(email: string): Promise<string | null> {
-  if (!supabase) return 'Konfigurasi Supabase belum tersedia.';
   const galat = periksaEmail(email);
   if (galat) return galat;
-  const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: alamatReset() });
-  if (!error) return null;
-  if (error.status === 429 || /rate|seconds/i.test(error.message)) {
-    return 'Tunggu sebentar sebelum meminta tautan lagi.';
-  }
-  return 'Tautan belum bisa dikirim. Coba lagi nanti.';
+  if (!supabase) return 'Konfigurasi Supabase belum tersedia.';
+  // Batas kirim dan galat pengiriman dapat bergantung pada alamat penerima. Tampilkan pesan netral yang sama.
+  await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: alamatReset() }).catch(() => undefined);
+  return null;
 }
 
 // Alternate 5: kata sandi baru minimal 8 karakter dan sama dengan ulangannya (aturan sama dengan UC-01).
@@ -60,8 +58,8 @@ export function bacaHasilSimpan(sesiSiap: boolean, error: { code?: string; messa
   if (!sesiSiap) return { jenis: 'tautan-tidak-berlaku' };
   if (!error) return { jenis: 'tersimpan' };
   if (error.code === 'same_password') return { jenis: 'galat', pesan: 'Kata sandi baru harus berbeda dari kata sandi lama.' };
-  const sesiTidakBerlaku = error.code ? GALAT_SESI_PEMULIHAN.has(error.code)
-    : /auth session missing|(?:invalid|expired) (?:jwt|refresh token)|(?:jwt|refresh token) (?:expired|not found)/i.test(error.message);
+  const sesiTidakBerlaku = (error.code && GALAT_SESI_PEMULIHAN.has(error.code))
+    || /auth session missing|(?:invalid|expired) (?:jwt|refresh token)|(?:jwt|refresh token) (?:expired|not found)/i.test(error.message);
   if (sesiTidakBerlaku) return { jenis: 'tautan-tidak-berlaku' };
   return { jenis: 'galat', pesan: 'Kata sandi belum tersimpan: ' + error.message };
 }
@@ -85,14 +83,27 @@ export function mulaiPemulihan() {
   if (!token || !klien) return null;
 
   const siap = klien.auth.setSession(token).then(({ data, error }) => !error && !!data.session, () => false);
+  let sudahDisimpan = false;
+  let sedangMenyimpan = false;
   return {
     siap,
     async simpan(isian: IsianSandiBaru): Promise<HasilSimpanSandi> {
-      if (!(await siap)) return bacaHasilSimpan(false, null);
-      const { error } = await klien.auth.updateUser({ password: isian.kataSandi });
-      const hasil = bacaHasilSimpan(true, error);
-      if (hasil.jenis === 'tersimpan') await klien.auth.signOut();
-      return hasil;
+      if (!(await siap) || sudahDisimpan) return bacaHasilSimpan(false, null);
+      if (sedangMenyimpan) return { jenis: 'galat', pesan: 'Kata sandi sedang disimpan.' };
+      sedangMenyimpan = true;
+      try {
+        const { error } = await klien.auth.updateUser({ password: isian.kataSandi });
+        const hasil = bacaHasilSimpan(true, error);
+        if (hasil.jenis === 'tersimpan') {
+          sudahDisimpan = true;
+          await klien.auth.signOut().catch(() => undefined);
+        }
+        return hasil;
+      } catch {
+        return { jenis: 'galat', pesan: 'Kata sandi belum bisa diperbarui. Periksa koneksi lalu coba lagi.' };
+      } finally {
+        sedangMenyimpan = false;
+      }
     },
   };
 }

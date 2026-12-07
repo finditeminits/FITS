@@ -40,6 +40,7 @@ export const MAKS_UKURAN_BUKTI = 5 * 1024 * 1024;
 export function periksaBerkasBukti(masukan: { tipeBerkas: string; ukuran: number; jumlahSaatIni: number }) {
   if (masukan.jumlahSaatIni >= MAKS_BUKTI) return `Bukti Pendukung maksimal ${MAKS_BUKTI} berkas.`;
   if (!isBerkasBuktiValid(masukan.tipeBerkas)) return 'Bukti Pendukung harus berupa gambar atau PDF.';
+  if (masukan.ukuran === 0) return 'Berkas bukti kosong. Pilih berkas lain.';
   if (masukan.ukuran > MAKS_UKURAN_BUKTI) return 'Ukuran bukti pendukung maksimal 5 MB.';
   return null;
 }

@@ -11,3 +11,5 @@ export type HasilProfil =
   | { status: 'ok'; profil: Profil }
   | { status: 'belum-masuk' }
   | { status: 'galat'; pesan: string };
+
+export type HasilSimpanNama = { status: 'ok'; nama: string } | { status: 'galat'; pesan: string };

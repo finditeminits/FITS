@@ -12,7 +12,7 @@ const BARIS_LAPORAN = {
   id: ID_LAPORAN, nomor_laporan: 'LT-20260921-0044', barang_nama: 'Dompet kulit coklat', barang_kategori: 'Dompet/KTP',
   foto_barang: '/uc12/4e0f2.png', lokasi: 'DSI Lantai 2', tanggal_penemuan: '2026-09-21',
   deskripsi: 'Dompet ditemukan di area DSI Lantai 2.', status_laporan: 'Tersedia',
-  id_pos_drop_off: 'b0000000-0000-0000-0000-000000000001', nama_pos_drop_off: 'Pos SKK — Gedung DSI',
+  id_pos_drop_off: 'b0000000-0000-0000-0000-000000000001', nama_pos_drop_off: 'Pos SKK - Gedung DSI',
   created_at: '2026-11-11T12:00:00+00:00',
 };
 
@@ -176,7 +176,7 @@ describe('klaim', () => {
     expect(await buatRepo().ambilDetailKlaim('KL-20260922-0018')).toEqual({
       klaim: { ...KLAIM_SERVER, waktuPengajuan: '2026-09-22T02:00:00.000Z' },
       info: expect.objectContaining({ namaBarang: 'Dompet kulit coklat' }),
-      posDropOff: { id: 'b0000000-0000-0000-0000-000000000001', nama: 'Pos SKK — Gedung DSI' },
+      posDropOff: { id: 'b0000000-0000-0000-0000-000000000001', nama: 'Pos SKK - Gedung DSI' },
     });
   });
 

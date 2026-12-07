@@ -1,11 +1,8 @@
 // UC-06: tentukan sumber foto terpotong pada kartu barang serupa.
-export type SumberFoto =
-  | { jenis: 'langsung'; url: string }
-  | { jenis: 'storage'; bucket: string; path: string };
+export type SumberFoto = { bucket: 'foto-temuan' | 'foto-kehilangan'; path: string };
 
 export function sumberFotoSerupa(asal: 'uc05' | 'uc07', foto?: string | null): SumberFoto | null {
   const nilai = foto?.trim();
-  if (!nilai) return null;
-  if (nilai.startsWith('/') || /^https?:\/\//i.test(nilai)) return { jenis: 'langsung', url: nilai };
-  return { jenis: 'storage', bucket: asal === 'uc05' ? 'foto-temuan' : 'foto-kehilangan', path: nilai };
+  if (!nilai || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-potongan\.jpg$/.test(nilai)) return null;
+  return { bucket: asal === 'uc05' ? 'foto-temuan' : 'foto-kehilangan', path: nilai };
 }

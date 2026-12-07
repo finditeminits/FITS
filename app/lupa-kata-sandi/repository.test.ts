@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { bacaHasilSimpan, bacaTokenPemulihan, periksaEmail, periksaSandiBaru } from './repository';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bacaHasilSimpan, bacaTokenPemulihan, kirimTautanPemulihan, mulaiPemulihan, periksaEmail, periksaSandiBaru } from './repository';
+
+const { resetPasswordForEmail, setSession, updateUser, signOut } = vi.hoisted(() => ({
+  resetPasswordForEmail: vi.fn(), setSession: vi.fn(), updateUser: vi.fn(), signOut: vi.fn(),
+}));
+vi.mock('../supabase', () => ({
+  supabase: { auth: { resetPasswordForEmail } },
+  buatKlienPemulihan: () => ({ auth: { setSession, updateUser, signOut } }),
+}));
 
 describe('UC-03 Memulihkan Kata Sandi', () => {
   it('hanya membaca token pemulihan yang lengkap dan menolak tautan kedaluwarsa', () => {
@@ -26,6 +34,54 @@ describe('UC-03 Memulihkan Kata Sandi', () => {
     expect(periksaSandiBaru({ kataSandi: 'pendek', ulangan: 'pendek' }).kataSandi).toMatch(/minimal/);
     expect(periksaSandiBaru({ kataSandi: 'rahasia123', ulangan: 'rahasia124' }).ulangan).toBe('Ulangan kata sandi harus sama.');
     expect(periksaSandiBaru({ kataSandi: 'rahasia123', ulangan: 'rahasia123' })).toEqual({});
+  });
+});
+
+describe('UC-03 permintaan tautan dan penyimpanan kata sandi', () => {
+  const asal = 'https://fits.example';
+  const sandiBaru = { kataSandi: 'sandi-baru-uji', ulangan: 'sandi-baru-uji' };
+  const bersihkanURL = vi.fn();
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.stubGlobal('window', {
+      location: { origin: asal, href: `${asal}/lupa-kata-sandi/reset#access_token=akses&refresh_token=refresh&type=recovery` },
+      history: { state: null, replaceState: bersihkanURL },
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('menolak email luar ITS sebelum memanggil Supabase', async () => {
+    expect(await kirimTautanPemulihan('nama@example.com')).toMatch(/hanya menerima email ITS/);
+    expect(resetPasswordForEmail).not.toHaveBeenCalled();
+  });
+
+  it('menyamakan hasil permintaan berhasil, pembatasan pengiriman, dan galat SMTP', async () => {
+    resetPasswordForEmail.mockResolvedValueOnce({ error: null })
+      .mockResolvedValueOnce({ error: { status: 429, message: 'Rate limited' } })
+      .mockResolvedValueOnce({ error: { status: 500, message: 'SMTP unavailable' } });
+    for (let i = 0; i < 3; i++) await expect(kirimTautanPemulihan(' Nama@ITS.AC.ID ')).resolves.toBeNull();
+    expect(resetPasswordForEmail).toHaveBeenCalledTimes(3);
+    expect(resetPasswordForEmail).toHaveBeenLastCalledWith('nama@its.ac.id', { redirectTo: `${asal}/lupa-kata-sandi/reset` });
+  });
+
+  it('menolak sesi pemulihan yang sudah tidak berlaku tanpa mengubah kata sandi', async () => {
+    setSession.mockResolvedValueOnce({ data: { session: null }, error: { code: 'otp_expired' } });
+    const pemulihan = mulaiPemulihan();
+    await expect(pemulihan?.siap).resolves.toBe(false);
+    await expect(pemulihan?.simpan(sandiBaru)).resolves.toEqual({ jenis: 'tautan-tidak-berlaku' });
+    expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  it('membersihkan token dan menyimpan kata sandi sekali meski proses keluar gagal', async () => {
+    setSession.mockResolvedValueOnce({ data: { session: {} }, error: null });
+    updateUser.mockResolvedValueOnce({ error: null });
+    signOut.mockRejectedValueOnce(new Error('gangguan jaringan'));
+    const pemulihan = mulaiPemulihan();
+    expect(bersihkanURL).toHaveBeenCalledWith(null, '', '/lupa-kata-sandi/reset');
+    await expect(pemulihan?.simpan(sandiBaru)).resolves.toEqual({ jenis: 'tersimpan' });
+    await expect(pemulihan?.simpan(sandiBaru)).resolves.toEqual({ jenis: 'tautan-tidak-berlaku' });
+    expect(updateUser).toHaveBeenCalledExactlyOnceWith({ password: sandiBaru.kataSandi });
   });
 });
 

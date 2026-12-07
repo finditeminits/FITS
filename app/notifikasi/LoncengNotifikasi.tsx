@@ -11,14 +11,23 @@ export function LoncengNotifikasi() {
 
   useEffect(() => {
     let aktif = true;
-    const muat = () => { void hitungBelumDibacaAkun().then((n) => { if (aktif) setBelumDibaca(n); }); };
+    let permintaan = 0;
+    const muat = () => {
+      const giliran = ++permintaan;
+      void hitungBelumDibacaAkun().then((n) => {
+        if (aktif && giliran === permintaan) setBelumDibaca(n);
+      }).catch(() => undefined);
+    };
+    const muatSaatTerlihat = () => { if (document.visibilityState === 'visible') muat(); };
     muat();
     // Jumlah ikut berubah saat akun masuk atau keluar.
     const langganan = supabase?.auth.onAuthStateChange(() => { window.setTimeout(() => { if (aktif) muat(); }, 0); });
     window.addEventListener('focus', muat);
+    const jadwal = window.setInterval(muatSaatTerlihat, 60_000);
     return () => {
       aktif = false;
       window.removeEventListener('focus', muat);
+      window.clearInterval(jadwal);
       langganan?.data.subscription.unsubscribe();
     };
   }, []);

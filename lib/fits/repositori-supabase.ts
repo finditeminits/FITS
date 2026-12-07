@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { periksaBerkasBukti } from './klaim';
 import type { DetailKlaim, LampiranBukti, RepositoriFits } from './repositori';
 import type { InfoPublik, Klaim, PertanyaanPublik, PosDropOff, StatusLaporan } from './tipe';
 
@@ -118,17 +119,22 @@ export class RepositoriSupabase implements RepositoriFits {
   async ajukanKlaim(idLaporan: string, jawaban: Record<string, string>, bukti: LampiranBukti[]) {
     const { data: { user } } = await this.klien.auth.getUser();
     if (!user) throw new Error('Silakan masuk terlebih dahulu untuk mengajukan klaim.');
+    const buktiValid = bukti.map(({ berkas, ...item }, index) => {
+      if (!berkas) throw new Error('Berkas bukti belum dipilih.');
+      const galat = periksaBerkasBukti({ tipeBerkas: berkas.type, ukuran: berkas.size, jumlahSaatIni: index });
+      if (galat) throw new Error(galat);
+      return { ...item, berkas };
+    });
     const tersimpan: string[] = [];
     try {
       const lampiran = [];
-      for (const item of bukti) {
-        if (!item.berkas || item.berkas.size > 5 * 1024 * 1024) throw new Error('Berkas bukti wajib ada dan maksimal 5 MB.');
-        if (!item.tipeBerkas.startsWith('image/') && item.tipeBerkas !== 'application/pdf') throw new Error('Bukti harus berupa gambar atau PDF.');
+      for (const item of buktiValid) {
+        const tipeBerkas = item.berkas.type;
         const pathStorage = `${user.id}/${crypto.randomUUID()}`;
-        const { error } = await this.klien.storage.from('bukti-klaim').upload(pathStorage, item.berkas, { contentType: item.tipeBerkas });
+        const { error } = await this.klien.storage.from('bukti-klaim').upload(pathStorage, item.berkas, { contentType: tipeBerkas });
         if (error) throw new Error(error.message);
         tersimpan.push(pathStorage);
-        lampiran.push({ jenis: item.jenis, namaBerkas: item.namaBerkas, tipeBerkas: item.tipeBerkas, pathStorage });
+        lampiran.push({ jenis: item.jenis, namaBerkas: item.namaBerkas, tipeBerkas, pathStorage });
       }
       const klaim = periksa(await this.klien.rpc('ajukan_klaim_uc14', {
         p_id_laporan: idLaporan, p_jawaban: jawaban, p_bukti: lampiran,

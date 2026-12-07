@@ -14,7 +14,7 @@ begin
       id_klaim uuid not null unique references public.klaim(id) on delete cascade,
       id_petugas uuid not null references auth.users(id),
       hasil text not null check (hasil in ('Cocok', 'Tidak Cocok')),
-      nama_ktm text not null,
+      identitas_ktm text not null,
       bukti_penguat text[] not null default '{}',
       created_at timestamptz not null default now()
     );
@@ -73,7 +73,7 @@ begin
     join auth.users u on u.id = k.id_pengaju
     left join public.profil p on p.id = k.id_pengaju
     where k.status = 'Diajukan' and t.status_laporan in ('Menunggu Verifikasi', 'Tersedia')
-    order by k.waktu_pengajuan;
+    order by k.waktu_pengajuan, k.id;
 end;
 $$;
 
@@ -97,8 +97,16 @@ begin
 end;
 $$;
 
--- Data Halaman Verifikasi Klaim: klaim, barang, jawaban rahasia di samping jawaban pengklaim,
--- bukti pendukung, laporan kehilangan pengklaim dengan kategori sama, dan hasil (kalau sudah diputuskan).
+-- Jaga nilai KTM dari pemasangan lama.
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'verifikasi_klaim' and column_name = 'nama_ktm') then
+    alter table public.verifikasi_klaim rename column nama_ktm to identitas_ktm;
+  end if;
+end $$;
+
+-- Jawaban rahasia dan bukti hanya untuk Petugas. Pembanding berasal dari pasangan laporan yang tertaut.
 create or replace function public.ambil_verifikasi_klaim_uc15(p_id uuid)
 returns jsonb
 language plpgsql
@@ -116,7 +124,7 @@ begin
 
   select k.id, k.nomor_pengajuan_klaim as nomor_pengajuan, k.status, k.waktu_pengajuan as created_at, k.id_pengaju,
          t.id as id_laporan, t.nomor_laporan, t.barang_nama, t.barang_kategori, t.lokasi,
-         t.status_laporan::text as status_laporan, pos.nama as pos_drop_off,
+         t.status_laporan::text as status_laporan, t.created_at as temuan_dibuat, pos.nama as pos_drop_off,
          coalesce(p.nama, u.email::text) as pengaju_nama, p.nrp as pengaju_nrp
     into v_klaim
     from public.klaim k
@@ -129,7 +137,7 @@ begin
     return null;
   end if;
 
-  select jsonb_build_object('hasil', v.hasil, 'nama_ktm', v.nama_ktm, 'bukti_penguat', to_jsonb(v.bukti_penguat),
+  select jsonb_build_object('hasil', v.hasil, 'identitas_ktm', v.identitas_ktm, 'bukti_penguat', to_jsonb(v.bukti_penguat),
                             'waktu', v.created_at, 'petugas', coalesce(pp.nama, 'Petugas'))
     into v_hasil
     from public.verifikasi_klaim v
@@ -148,26 +156,47 @@ begin
                        order by pv.urutan)
       from public.pertanyaan_verifikasi pv
       left join public.jawaban_verifikasi jv on jv.id_pertanyaan = pv.id and jv.id_klaim = p_id
-      -- Hanya pertanyaan yang berlaku (Aktif dari data lama, atau Tervalidasi oleh UC-11).
       where pv.id_laporan = v_klaim.id_laporan and pv.status::text in ('Aktif', 'Tervalidasi')), '[]'::jsonb),
     'bukti', coalesce((
       select jsonb_agg(jsonb_build_object('id', b.id, 'jenis', b.jenis, 'nama_berkas', b.nama_berkas, 'path_storage', b.path_storage) order by b.created_at)
       from public.bukti_pendukung b where b.id_klaim = p_id), '[]'::jsonb),
+    -- alt [Laporan Kehilangan pembanding]: milik pengaju, tertaut Kecocokan dengan Laporan Temuan ini,
+    -- dan terdaftar sebelum Laporan Temuan dibuat.
     'laporan_kehilangan', coalesce((
       select jsonb_agg(jsonb_build_object('nomor_laporan', lk.nomor_laporan, 'barang_nama', lk.barang_nama,
                                           'deskripsi', lk.deskripsi, 'lokasi', array_to_string(lk.lokasi_dilewati, ' / '),
                                           'created_at', lk.created_at) order by lk.created_at desc)
       from public.laporan_kehilangan lk
-      where lk.id_pembuat = v_klaim.id_pengaju and lk.barang_kategori = v_klaim.barang_kategori), '[]'::jsonb),
+      where lk.id_pembuat = v_klaim.id_pengaju
+        and lk.created_at < v_klaim.temuan_dibuat
+        and exists (select 1 from public.kecocokan_laporan kc
+                    where kc.id_laporan_kehilangan = lk.id and kc.id_laporan_temuan = v_klaim.id_laporan)), '[]'::jsonb),
     'klaim_lain', coalesce((
       select jsonb_agg(k2.nomor_pengajuan_klaim order by k2.waktu_pengajuan)
       from public.klaim k2
-      where k2.id_laporan = v_klaim.id_laporan and k2.status = 'Diajukan' and k2.id <> p_id), '[]'::jsonb),
+      where k2.id_laporan = v_klaim.id_laporan and k2.status = 'Diajukan' and k2.id_pengaju is not null and k2.id <> p_id), '[]'::jsonb),
+    -- alt [beberapa Pengguna mengklaim Barang yang sama]: seluruh Klaim Diajukan, termasuk klaim ini.
+    'klaim_diajukan', coalesce((
+      select jsonb_agg(jsonb_build_object('id', k3.id, 'nomor_pengajuan', k3.nomor_pengajuan_klaim,
+                                          'pengaju_nama', coalesce(p3.nama, 'Pengguna'),
+                                          'waktu_pengajuan', k3.waktu_pengajuan) order by k3.waktu_pengajuan, k3.id)
+      from public.klaim k3
+      left join public.profil p3 on p3.id = k3.id_pengaju
+      where k3.id_laporan = v_klaim.id_laporan and k3.status = 'Diajukan' and k3.id_pengaju is not null), '[]'::jsonb),
     'hasil_verifikasi', v_hasil);
 end;
 $$;
 
--- Keputusan Petugas: Cocok atau Tidak Cocok. Semua perubahan terjadi dalam satu transaksi.
+-- PostgREST memakai nama parameter sebagai kontrak. Hanya ganti fungsi lama dengan parameter berbeda.
+do $$
+begin
+  if exists (select 1 from pg_proc
+    where oid = to_regprocedure('public.putuskan_klaim_uc15(uuid,text,text,text[])')
+      and proargnames[3] is distinct from 'p_nama_ktm') then
+    drop function public.putuskan_klaim_uc15(uuid, text, text, text[]);
+  end if;
+end $$;
+
 create or replace function public.putuskan_klaim_uc15(
   p_id uuid, p_hasil text, p_nama_ktm text, p_bukti_penguat text[] default '{}'
 )
@@ -180,8 +209,8 @@ declare
   v_petugas uuid := (select auth.uid());
   v_klaim record;
   v_bukti text[];
-  v_sisa integer;
   v_lain record;
+  v_nama_ktm text := trim(regexp_replace(coalesce(p_nama_ktm, ''), '[[:space:]]+', ' ', 'g'));
 begin
   if not public.is_petugas() then
     raise exception 'Halaman ini khusus untuk Petugas';
@@ -195,7 +224,7 @@ begin
 
   select k.id, k.nomor_pengajuan_klaim as nomor_pengajuan, k.status, k.id_pengaju, t.id as id_laporan, t.id_pembuat,
          t.barang_nama, t.status_laporan::text as status_laporan, pos.nama as pos_drop_off,
-         coalesce(p.nama, '') as pengaju_nama
+         trim(regexp_replace(coalesce(p.nama, ''), '[[:space:]]+', ' ', 'g')) as pengaju_nama
     into v_klaim
     from public.klaim k
     join public.laporan_temuan t on t.id = k.id_laporan
@@ -206,6 +235,10 @@ begin
   if not found then
     raise exception 'Klaim tidak ditemukan';
   end if;
+  -- Klaim yang diajukan sebelum akun menjadi Petugas tetap harus diputuskan Petugas lain.
+  if v_klaim.id_pengaju = v_petugas then
+    raise exception 'Petugas tidak dapat memverifikasi klaimnya sendiri';
+  end if;
   if v_klaim.id_pengaju is null or v_klaim.pengaju_nama = '' then
     raise exception 'Profil pengklaim belum lengkap untuk diperiksa';
   end if;
@@ -215,25 +248,26 @@ begin
   if p_hasil is null or p_hasil not in ('Cocok', 'Tidak Cocok') then
     raise exception 'Pilih hasil verifikasi';
   end if;
-  if nullif(trim(coalesce(p_nama_ktm, '')), '') is null then
+  if v_nama_ktm = '' then
     raise exception 'Isi nama yang tertulis pada KTM pengklaim';
   end if;
-  -- alt [nama pada KTM berbeda]: hanya bisa ditunda
-  if lower(trim(p_nama_ktm)) <> lower(trim(v_klaim.pengaju_nama)) then
+  if lower(v_nama_ktm) <> lower(v_klaim.pengaju_nama) then
     raise exception 'Nama pada KTM tidak sesuai dengan identitas pemilik Klaim';
   end if;
   if v_klaim.status_laporan not in ('Menunggu Verifikasi', 'Tersedia') then
     raise exception 'Status laporan "%" tidak dapat diverifikasi lagi', v_klaim.status_laporan;
   end if;
 
-  -- Hanya bukti penguat dari pilihan yang disediakan yang disimpan.
+  -- Hanya bukti penguat dari pilihan yang disediakan yang disimpan. Teks kartu lama tetap diterima
+  -- agar klien yang belum diperbarui tidak kehilangan bukti.
   select coalesce(array_agg(b), '{}') into v_bukti
     from unnest(coalesce(p_bukti_penguat, '{}')) b
     where b in ('Peragaan buka kunci perangkat elektronik.', 'Anak kunci sesuai dengan Barang.',
+                'Nama pengaju tertera pada kartu di dalam dompet.',
                 'Kartu identitas sesuai ditemukan di dalam Barang.');
 
-  insert into public.verifikasi_klaim (id_klaim, id_petugas, hasil, nama_ktm, bukti_penguat)
-    values (p_id, v_petugas, p_hasil, trim(p_nama_ktm), v_bukti);
+  insert into public.verifikasi_klaim (id_klaim, id_petugas, hasil, identitas_ktm, bukti_penguat)
+    values (p_id, v_petugas, p_hasil, v_nama_ktm, v_bukti);
 
   if p_hasil = 'Cocok' then
     update public.klaim set status = 'Terverifikasi' where id = p_id;
@@ -268,10 +302,8 @@ begin
     perform public.buat_notifikasi(v_klaim.id_pengaju, 'Hasil Verifikasi Klaim',
       'Klaim ' || v_klaim.nomor_pengajuan || ' ditolak karena bukti dan jawaban tidak cocok.',
       null, null, p_id);
-    -- Barang kembali Tersedia kalau tidak ada klaim lain yang masih menunggu.
-    select count(*) into v_sisa from public.klaim
-      where id_laporan = v_klaim.id_laporan and status = 'Diajukan';
-    if v_sisa = 0 then
+    -- UC-15 alt 4: barang kembali Tersedia; klaim lainnya tetap dapat diperiksa.
+    if v_klaim.status_laporan <> 'Tersedia' then
       update public.laporan_temuan set status_laporan = 'Tersedia' where id = v_klaim.id_laporan;
       insert into public.riwayat_status_laporan (jenis_laporan, id_laporan, status, keterangan, id_pengubah)
         values ('Temuan', v_klaim.id_laporan, 'Tersedia', 'Klaim ditolak', v_petugas);
@@ -285,7 +317,6 @@ begin
   return p_hasil;
 end;
 $$;
-
 revoke all on function public.is_petugas() from public, anon;
 grant execute on function public.is_petugas() to authenticated;
 revoke all on function public.ambil_klaim_diajukan_uc15() from public, anon;

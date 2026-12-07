@@ -9,14 +9,15 @@ describe('sumberFotoSerupa', () => {
     expect(sumberFotoSerupa('uc07', '   ')).toBeNull();
   });
 
-  test('alamat berawalan / atau http(s) dipakai langsung', () => {
-    expect(sumberFotoSerupa('uc05', '/uc08/contoh.png')).toEqual({ jenis: 'langsung', url: '/uc08/contoh.png' });
-    expect(sumberFotoSerupa('uc07', 'https://x.test/a.jpg')).toEqual({ jenis: 'langsung', url: 'https://x.test/a.jpg' });
-    expect(sumberFotoSerupa('uc07', 'http://x.test/a.jpg')).toEqual({ jenis: 'langsung', url: 'http://x.test/a.jpg' });
+  test('foto asli dan URL langsung tidak dipakai sebagai potongan', () => {
+    expect(sumberFotoSerupa('uc05', '/uc08/contoh.png')).toBeNull();
+    expect(sumberFotoSerupa('uc07', 'https://x.test/a.jpg')).toBeNull();
+    expect(sumberFotoSerupa('uc07', '00000000-0000-0000-0000-000000000001.jpg')).toBeNull();
   });
 
-  test('path lain dibaca dari storage sesuai asal', () => {
-    expect(sumberFotoSerupa('uc05', 'u1/a.jpg')).toEqual({ jenis: 'storage', bucket: 'foto-temuan', path: 'u1/a.jpg' });
-    expect(sumberFotoSerupa('uc07', 'u1/a.jpg')).toEqual({ jenis: 'storage', bucket: 'foto-kehilangan', path: 'u1/a.jpg' });
+  test('potongan dibaca dari bucket laporan pasangan', () => {
+    const path = '00000000-0000-0000-0000-000000000001-potongan.jpg';
+    expect(sumberFotoSerupa('uc05', path)).toEqual({ bucket: 'foto-temuan', path });
+    expect(sumberFotoSerupa('uc07', path)).toEqual({ bucket: 'foto-kehilangan', path });
   });
 });

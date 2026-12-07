@@ -26,6 +26,7 @@ export async function ambilLaporanSaya(status: string | null, jenis: JenisLapora
 export async function ambilDetailLaporan(jenis: JenisLaporan, id: string): Promise<Hasil<DetailLaporan | null>> {
   if (!supabase) return { status: 'galat', pesan: 'Konfigurasi Supabase belum tersedia.' };
   if (!(await sudahMasuk())) return { status: 'belum-masuk' };
+  if (jenis === 'Kehilangan') await supabase.rpc('tandai_kadaluarsa_uc10');
   const { data, error } = await supabase.rpc('ambil_detail_laporan_uc08', { p_jenis: jenis, p_id: id });
   if (error) return { status: 'galat', pesan: 'Detail laporan belum bisa dimuat: ' + error.message };
   return { status: 'ok', data: (data ?? null) as DetailLaporan | null };
@@ -54,11 +55,12 @@ export function isMendekatiKadaluarsa(laporan: { jenis: JenisLaporan; status_lap
 
 export function isKadaluarsa(laporan: { jenis: JenisLaporan; status_laporan: string; sisa_hari?: number | null }): boolean {
   return laporan.jenis === 'Kehilangan'
-    && (laporan.status_laporan === 'Kadaluarsa' || (laporan.sisa_hari != null && laporan.sisa_hari < 0));
+    && (laporan.status_laporan === 'Kadaluarsa'
+      || (laporan.status_laporan === 'Aktif' && laporan.sisa_hari != null && laporan.sisa_hari < 0));
 }
 
 export function tanggal(nilai: string | null | undefined): string {
-  if (!nilai) return '—';
+  if (!nilai) return '-';
   const d = new Date(nilai.length === 10 ? `${nilai}T00:00:00Z` : nilai);
   return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: nilai.length === 10 ? 'UTC' : 'Asia/Jakarta' });
 }

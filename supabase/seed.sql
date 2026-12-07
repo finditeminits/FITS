@@ -24,8 +24,9 @@ insert into lokasi (nama) values
 on conflict (nama) do nothing;
 
 insert into pos_drop_off (id, nama) values
-  ('b0000000-0000-0000-0000-000000000001', 'Pos SKK — Gedung DSI')
-on conflict (nama) do nothing;
+  ('b0000000-0000-0000-0000-000000000001', 'Pos SKK - Gedung DSI'),
+  ('b0000000-0000-0000-0000-000000000002', 'Pos Demo - Perpustakaan')
+on conflict do nothing;
 
 -- ============================================================
 -- 2. LAPORAN TEMUAN (UC-12)

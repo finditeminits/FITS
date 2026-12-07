@@ -25,6 +25,14 @@ describe('UC-11 Menerima Penyerahan Barang Temuan', () => {
     expect(adaMenungguGanti([])).toBe(false);
   });
 
+  it('menolak penerimaan tanpa Pos Drop-off atau setelah batas waktu', () => {
+    const data = laporan('Menunggu Penyerahan', ['Draf', 'Draf']);
+    const sekarang = new Date('2026-12-08T10:00:00Z');
+    expect(bisaDiterima({ ...data, id_pos_drop_off: null }, sekarang)).toBe(false);
+    expect(bisaDiterima({ ...data, batas_penyerahan: '2026-12-08T10:00:00Z' }, sekarang)).toBe(false);
+    expect(bisaDiterima({ ...data, batas_penyerahan: '2026-12-08T10:00:01Z' }, sekarang)).toBe(true);
+  });
+
   it('catatan isi Barang wajib', () => {
     expect(periksaCatatanIsi('  ')).toMatch(/catatan isi/);
     expect(periksaCatatanIsi('Dompet berisi KTM')).toBeNull();
