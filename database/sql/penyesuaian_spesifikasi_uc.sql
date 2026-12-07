@@ -94,6 +94,8 @@ declare
   v_pos_nama text;
   v_batas timestamptz := now() + interval '24 hours';
   v_pemilik uuid;
+  v_lokasi text := trim(regexp_replace(p_lokasi, '^[[:space:]]+|[[:space:]]+$', '', 'g'));
+  v_lokasi_terdaftar text;
 begin
   if v_user is null then raise exception 'Silakan masuk terlebih dahulu'; end if;
   if p_id_laporan is not null then
@@ -104,7 +106,7 @@ begin
     if found then return; end if;
   end if;
   if nullif(trim(p_barang_nama), '') is null or nullif(trim(p_barang_kategori), '') is null
-     or nullif(trim(p_lokasi), '') is null or p_tanggal_penemuan is null
+     or nullif(v_lokasi, '') is null or p_tanggal_penemuan is null
      or nullif(trim(p_foto_path), '') is null
      or cardinality(p_pertanyaan) is distinct from 2 or cardinality(p_jawaban) is distinct from 2
      or nullif(trim(p_pertanyaan[1]), '') is null or nullif(trim(p_pertanyaan[2]), '') is null
@@ -113,14 +115,17 @@ begin
   if not public.foto_acak_milik_saya('foto-temuan', p_foto_path) then
     raise exception 'Foto barang tidak ditemukan';
   end if;
-  if not exists (select 1 from public.lokasi l where l.nama = p_lokasi) then
-    raise exception 'Lokasi penemuan tidak ditemukan';
-  end if;
+  -- Lokasi lain tetap disimpan di laporan. Jika namanya cocok dengan data master, gunakan nama dan koordinat master.
+  select l.nama into v_lokasi_terdaftar from public.lokasi l
+    where lower(l.nama) = lower(v_lokasi)
+    order by (l.nama = v_lokasi) desc, l.created_at, l.id
+    limit 1;
+  v_lokasi := coalesce(v_lokasi_terdaftar, v_lokasi);
   if p_id_kehilangan is not null then
     select k.id_pembuat into v_pemilik from public.laporan_kehilangan k
       where k.id = p_id_kehilangan and k.id_pembuat <> v_user for share;
     if not found or not exists (
-      select 1 from public.cari_laporan_serupa('uc07', p_barang_nama, p_barang_kategori, array[p_lokasi]) s
+      select 1 from public.cari_laporan_serupa('uc07', p_barang_nama, p_barang_kategori, array[v_lokasi]) s
       where s.id = p_id_kehilangan
     ) then raise exception 'Laporan kehilangan yang dipilih sudah tidak tersedia untuk dicocokkan'; end if;
   end if;
@@ -129,7 +134,7 @@ begin
   -- koordinat diurutkan paling akhir, lalu pos tertua.
   select p.id, p.nama into v_pos_id, v_pos_nama
     from public.pos_drop_off p
-    left join public.lokasi l on l.nama = p_lokasi
+    left join public.lokasi l on l.nama = v_lokasi
     order by
       case when p.latitude is null or p.longitude is null or l.latitude is null or l.longitude is null then null
            else 2 * 6371 * asin(least(1.0, sqrt(
@@ -147,7 +152,7 @@ begin
     id_pos_drop_off, batas_penyerahan, keputusan_barang_serupa
   ) values (
     v_id, v_nomor, v_user, trim(p_barang_nama), trim(coalesce(p_barang_merek, '')), trim(coalesce(p_barang_tipe, '')),
-    p_barang_kategori, coalesce(p_deskripsi, ''), p_lokasi, p_tanggal_penemuan,
+    p_barang_kategori, coalesce(p_deskripsi, ''), v_lokasi, p_tanggal_penemuan,
     p_foto_path, 'Menunggu Penyerahan', v_pos_id, v_batas,
     case when p_id_kehilangan is null then 'Lanjutkan Pelaporan' else 'Ini Barang yang Sama' end
   );

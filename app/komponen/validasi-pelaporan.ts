@@ -29,8 +29,9 @@ export function validasiDataTemuan(data: { nama: string; kategori: string; foto:
   return galat;
 }
 
-export function validasiLokasiTemuan(lokasi: string): Galat {
-  return kosong(lokasi) ? { lokasi: 'Pilih lokasi penemuan.' } : {};
+export function validasiLokasiTemuan(lokasi: string, lokasiLain = false): Galat {
+  if (!kosong(lokasi)) return {};
+  return { lokasi: lokasiLain ? 'Isi nama gedung atau area tempat barang ditemukan.' : 'Pilih lokasi penemuan.' };
 }
 
 // UC-07 alt 4: dua pertanyaan dan dua jawaban wajib. Kunci: pertanyaan1, jawaban1, dst.

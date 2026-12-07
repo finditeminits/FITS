@@ -25,6 +25,10 @@ describe('validasi UC-07', () => {
     expect(validasiLokasiTemuan(' ')).toHaveProperty('lokasi');
     expect(validasiLokasiTemuan('DSI')).toEqual({});
   });
+  test('pilihan Lokasi lain membutuhkan nama lokasi', () => {
+    expect(validasiLokasiTemuan('   ', true)).toEqual({ lokasi: 'Isi nama gedung atau area tempat barang ditemukan.' });
+    expect(validasiLokasiTemuan('Lobi Gedung Rektorat', true)).toEqual({});
+  });
   test('tiap pertanyaan dan jawaban kosong ditandai per indeks', () => {
     expect(Object.keys(validasiPertanyaanTemuan(['a', ''], ['', 'b'])).sort()).toEqual(['jawaban1', 'pertanyaan2']);
     expect(validasiPertanyaanTemuan(['a', 'b'], ['c', 'd'])).toEqual({});

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import BarangSerupa, { type KeputusanBarangSerupa } from '../barang-serupa/BarangSerupa';
 import { NavBawah } from '../komponen/umum';
-import { PilihanLokasi } from '../komponen/pilihan-lokasi';
+import { LOKASI_LAIN, PilihanLokasi } from '../komponen/pilihan-lokasi';
 import { FotoPelaporan, JENIS_FOTO, KategoriPelaporan, KepalaPelaporan, LangkahPelaporan, PesanGalat } from '../komponen/form-pelaporan';
 import { validasiDataTemuan, validasiLokasiTemuan, validasiPertanyaanTemuan, type Galat } from '../komponen/validasi-pelaporan';
 import { TombolGerak } from '../komponen/gerak';
@@ -35,6 +35,7 @@ export default function LaporTemuan() {
   const [date, setDate] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
   const [location, setLocation] = useState('');
+  const [customLocation, setCustomLocation] = useState('');
   const [questions, setQuestions] = useState(['', '']);
   const [answers, setAnswers] = useState(['', '']);
   const [notice, setNotice] = useState('');
@@ -42,6 +43,8 @@ export default function LaporTemuan() {
   const [saving, setSaving] = useState(false);
   const [laporanBerjalan, setLaporanBerjalan] = useState<LaporanBerjalan | null>(null);
   const [saved, setSaved] = useState<RingkasanTemuan | null>(null);
+  const pilihLokasiLain = location === LOKASI_LAIN;
+  const lokasiPenemuan = (pilihLokasiLain ? customLocation : location).trim();
 
   useEffect(() => {
     const klien = supabase;
@@ -95,7 +98,7 @@ export default function LaporTemuan() {
       const { data, error } = await supabase.rpc('buat_laporan_temuan_uc07', {
         p_id_laporan: idLaporan.current, p_id_kehilangan: idKehilangan,
         p_barang_nama: name, p_barang_kategori: category, p_deskripsi: description,
-        p_barang_merek: brand, p_barang_tipe: tipe, p_lokasi: location, p_tanggal_penemuan: date || null,
+        p_barang_merek: brand, p_barang_tipe: tipe, p_lokasi: lokasiPenemuan, p_tanggal_penemuan: date || null,
         p_foto_path: path, p_pertanyaan: questions, p_jawaban: answers,
       }).single<RingkasanTemuan>();
       if (error || !data) {
@@ -123,7 +126,7 @@ export default function LaporTemuan() {
     if (laporanBerjalan || step >= 4) return;
     // UC-07 alt 2 dan 4: tandai tiap isian wajib yang kosong, pengguna tetap di langkah ini.
     const galatLangkah = step === 1 ? validasiDataTemuan({ nama: name, kategori: category, foto: !!photo, tanggal: date })
-      : step === 2 ? validasiLokasiTemuan(location)
+      : step === 2 ? validasiLokasiTemuan(lokasiPenemuan, pilihLokasiLain)
       : validasiPertanyaanTemuan(questions, answers);
     setGalat(galatLangkah);
     if (Object.keys(galatLangkah).length) { setNotice(''); return; }
@@ -161,7 +164,18 @@ export default function LaporTemuan() {
           <FotoPelaporan id="found-photo" foto={photo} ubah={pilihFoto} wajib galat={galat.foto} />
           <label>Tanggal penemuan <i>*</i><input type="date" value={date} onChange={e => { setDate(e.target.value); hapusGalat('tanggal'); }} aria-invalid={galat.tanggal ? true : undefined} aria-describedby={galat.tanggal ? 'galat-tanggal' : undefined} /><PesanGalat id="galat-tanggal" pesan={galat.tanggal} /></label>
         </>}
-        {step === 2 && <><p className="intro">Pilih gedung atau area tempat kamu menemukan barang.</p><img className="map" src="/uc07/ef45d.png" alt="Ilustrasi peta lokasi" /><PilihanLokasi nilai={location} ubah={nilai => { setLocation(nilai); setNotice(''); hapusGalat('lokasi'); }} galat={galat.lokasi} /></>}
+        {step === 2 && <>
+          <p className="intro">Pilih gedung atau area tempat kamu menemukan barang.</p>
+          <img className="map" src="/uc07/ef45d.png" alt="Ilustrasi peta lokasi" />
+          <PilihanLokasi nilai={location} ubah={nilai => { setLocation(nilai); setNotice(''); hapusGalat('lokasi'); }}
+            bolehLokasiLain galat={pilihLokasiLain ? undefined : galat.lokasi} />
+          {pilihLokasiLain && <label>Nama lokasi <i>*</i>
+            <input value={customLocation} onChange={e => { setCustomLocation(e.target.value); hapusGalat('lokasi'); }}
+              placeholder="Contoh: Lobi Gedung Rektorat" aria-invalid={!!galat.lokasi}
+              aria-describedby={galat.lokasi ? 'galat-nama-lokasi' : undefined} />
+            <PesanGalat id="galat-nama-lokasi" pesan={galat.lokasi} />
+          </label>}
+        </>}
         {step === 3 && <>
           <p className="intro">Buat dua pertanyaan tentang ciri barang yang hanya diketahui pemiliknya. Jawaban tidak ditampilkan ke publik.</p>
           {[0,1].map(i => <fieldset key={i} className="summary report-question">
@@ -177,7 +191,7 @@ export default function LaporTemuan() {
         </>}
       </div>}
       {step === 4 && <div className="content report-stage">
-        <BarangSerupa nama={name} kategori={category} lokasi={[location]} asal="uc07" sibuk={saving} onLanjut={keputusan => { void simpan(keputusan); }} />
+        <BarangSerupa nama={name} kategori={category} lokasi={[lokasiPenemuan]} asal="uc07" sibuk={saving} onLanjut={keputusan => { void simpan(keputusan); }} />
       </div>}
       {step === 5 && saved && <>
         <div className="content report-stage report-preview">
