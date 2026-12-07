@@ -198,7 +198,7 @@ begin
     raise exception 'Halaman ini khusus untuk Petugas';
   end if;
   select t.id, t.nomor_laporan, t.barang_nama, t.id_pembuat, t.id_pos_drop_off, t.status_laporan::text as status,
-         pos.nama as pos_nama
+         t.batas_penyerahan, pos.nama as pos_nama
     into v_laporan
     from public.laporan_temuan t
     left join public.pos_drop_off pos on pos.id = t.id_pos_drop_off
@@ -209,6 +209,9 @@ begin
   end if;
   if v_laporan.status <> 'Menunggu Penyerahan' then
     raise exception 'Barang ini sudah diterima atau tidak menunggu penyerahan';
+  end if;
+  if v_laporan.batas_penyerahan <= clock_timestamp() then
+    raise exception 'Batas penyerahan barang sudah lewat';
   end if;
   if nullif(trim(coalesce(p_catatan_isi, '')), '') is null then
     raise exception 'Isi catatan isi Barang';

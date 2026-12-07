@@ -34,6 +34,8 @@ describe('UC-03 hasil menyimpan kata sandi baru', () => {
     expect(bacaHasilSimpan(false, null)).toEqual({ jenis: 'tautan-tidak-berlaku' });
     expect(bacaHasilSimpan(true, { message: 'JWT expired' })).toEqual({ jenis: 'tautan-tidak-berlaku' });
     expect(bacaHasilSimpan(true, { message: 'Auth session missing!' })).toEqual({ jenis: 'tautan-tidak-berlaku' });
+    expect(bacaHasilSimpan(true, { code: 'refresh_token_already_used', message: 'Token has been revoked' }))
+      .toEqual({ jenis: 'tautan-tidak-berlaku' });
   });
 
   it('galat lain tetap ditampilkan di Halaman Reset Kata Sandi', () => {
@@ -41,6 +43,8 @@ describe('UC-03 hasil menyimpan kata sandi baru', () => {
       .toEqual({ jenis: 'galat', pesan: 'Kata sandi baru harus berbeda dari kata sandi lama.' });
     expect(bacaHasilSimpan(true, { message: 'Password is too weak' }))
       .toEqual({ jenis: 'galat', pesan: 'Kata sandi belum tersimpan: Password is too weak' });
+    expect(bacaHasilSimpan(true, { code: 'validation_failed', message: 'Invalid password format' }))
+      .toEqual({ jenis: 'galat', pesan: 'Kata sandi belum tersimpan: Invalid password format' });
     expect(bacaHasilSimpan(true, null)).toEqual({ jenis: 'tersimpan' });
   });
 });

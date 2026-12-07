@@ -16,7 +16,7 @@ fungsi pencarian UC-06, dan migrasi berikut di riwayat Supabase:
 | `uc08_laporan_saya.sql` | Daftar laporan dan riwayat |
 | `uc10_01_status_kadaluarsa.sql`, `uc10_02_perpanjang.sql` | Status dan perpanjangan laporan |
 | `uc05_foto_storage.sql` | Bucket privat foto kehilangan |
-| `uc07_01_status_draf.sql`, `uc07_02_penyimpanan.sql` | Penyimpanan laporan temuan dan foto |
+| `uc07_01_status_draf.sql`, `uc07_02_penyimpanan.sql` | Siapkan status Draf, bucket dan batas satu laporan menunggu. RPC simpan dipasang oleh `penyesuaian_spesifikasi_uc.sql` bagian B. |
 | `integrasi_klaim_uc14.sql` | Identitas pengaju dan bukti klaim privat |
 | `integrasi_jadwal_uc09_uc10.sql` | Penjadwalan pemeriksaan setiap jam |
 
@@ -48,15 +48,15 @@ Jalankan berurutan di SQL Editor, satu file untuk satu kali Run. Semua file aman
 | 3 | `integrasi_klaim_uc14.sql` | Nomor Pengajuan Klaim mulai 0001 setiap hari dan tidak terpotong |
 | 4 | `integrasi_foto_publik_uc12.sql` | View publik tidak menampilkan Laporan Temuan berstatus Batal dan tidak mengirim path foto lama yang memuat id akun |
 | 5 | `uc09_02_push_perangkat.sql` | Aman dijalankan ulang; jadwal push langsung memakai JWT; di komputer bersama, status dan kepemilikan notifikasi perangkat mengikuti akun yang sedang masuk |
-| 6 | `penyesuaian_spesifikasi_uc.sql` (jalankan ulang) | Klaim lain ditolak setelah satu klaim Cocok; Petugas tidak dapat memverifikasi klaimnya sendiri; pertanyaan Dihapus tidak tampil di Halaman Verifikasi Klaim; Foto Barang disimpan dengan nama acak tanpa id akun dan Barang Serupa hanya bisa membaca potongan fotonya; Petugas mencocokkan NRP pada KTM, bukan nama; merek dan tipe Barang Lapor Temuan disimpan terpisah |
+| 6 | `penyesuaian_spesifikasi_uc.sql` (jalankan ulang) | Klaim lain ditolak setelah satu klaim Cocok; Petugas tidak dapat memverifikasi klaimnya sendiri; pertanyaan Dihapus tidak tampil di Halaman Verifikasi Klaim; Foto Barang disimpan dengan nama acak tanpa id akun dan Barang Serupa hanya bisa membaca potongan fotonya; Petugas mencocokkan nama pada KTM dan mengembalikan barang ke Tersedia saat klaim ditolak; merek dan tipe Barang Lapor Temuan disimpan terpisah |
 | 7 | `uc16_02_pembaruan_status.sql` (jalankan ulang) | Petugas tidak dapat menyerahkan barang dari klaimnya sendiri; setelah serah terima, Laporan Kehilangan pemilik yang tertaut ke barang itu menjadi Selesai; angka Klaim Terverifikasi hanya menghitung barang yang menunggu serah terima; nama Petugas dan Riwayat Status untuk Halaman Petugas |
-| 8 | `uc11_02_penerimaan_barang.sql` (jalankan ulang) | Laporan lama Menunggu Penyerahan dengan pertanyaan Aktif dikembalikan ke Draf agar bisa diterima Petugas |
+| 8 | `uc11_02_penerimaan_barang.sql` (jalankan ulang) | Kembalikan pertanyaan Aktif pada laporan lama yang masih menunggu ke Draf. Tolak penerimaan setelah batas penyerahan walaupun jadwal pembatalan belum berjalan. |
 | 9 | `uc06_02_kecocokan.sql` (jalankan ulang) | Laporan Kehilangan yang langsung dicocokkan menerima foto bernama acak beserta potongannya; merek dan tipe disimpan terpisah; Kecocokan mencatat `dibuat_oleh` (Pemilik atau Penemu), pasangan lama diisi otomatis |
 
 Nomor 3 juga menolak klaim dari akun Petugas dan klaim dengan lebih dari 5 Bukti Pendukung.
 
 Setelah nomor 6, jangan jalankan ulang `uc15_02_verifikasi_klaim.sql`: fungsi verifikasi klaim di
-file itu versi lama dan akan gagal karena nama parameternya sudah berubah.
+file itu versi lama dan tidak memuat aturan verifikasi terbaru.
 
 Jalankan nomor 6 dan 9 pada waktu yang sama dengan deploy aplikasi versi ini. Aplikasi lama mengunggah
 foto ke folder id akun, yang ditolak setelah SQL ini berjalan. Aplikasi baru mengunggah foto bernama

@@ -73,6 +73,16 @@ export class RepositoriSupabase implements RepositoriFits {
     return daftar.map(baris => petakanInfoPublik(baris, foto));
   }
 
+  async ambilTemuanTerbaru(jumlah: number) {
+    const daftar = periksa(await this.klien.from('v_laporan_publik').select(KOLOM_LAPORAN)
+      .eq('status_laporan', 'Tersedia')
+      .order('created_at', { ascending: false })
+      .order('id')
+      .limit(jumlah)) as BarisLaporanPublik[];
+    const foto = await tandatanganiFoto(this.klien, daftar);
+    return daftar.map(baris => petakanInfoPublik(baris, foto));
+  }
+
   async ambilKategori() {
     const daftar = periksa(await this.klien.from('kategori').select('nama').order('nama')) as { nama: string }[];
     return daftar.map(x => x.nama);

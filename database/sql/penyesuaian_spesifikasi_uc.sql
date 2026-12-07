@@ -14,7 +14,7 @@
 --   E. UC-09/10: notifikasi saat laporan kehilangan berubah menjadi Kadaluarsa.
 --   F. UC-15: pembanding Laporan Kehilangan hanya yang tertaut Kecocokan dan dibuat sebelum Laporan Temuan;
 --      daftar seluruh klaim Diajukan atas barang yang sama; teks bukti penguat kartu di dalam dompet;
---      identitas pada KTM dicocokkan dengan NRP pengklaim.
+--      nama pada KTM dicocokkan dengan nama pengklaim.
 --   G. UC-02: login memakai NRP pada akun belum terverifikasi menampilkan tombol Kirim Ulang.
 --   H. UC-11: Tolak Penerimaan tercatat di Riwayat Status dan menotifikasi penemu.
 --   I. UC-12: Foto Barang laporan temuan yang tampil di daftar publik bisa dibaca lewat signed URL.
@@ -157,11 +157,15 @@ begin
   end if;
 
   if p_asal = 'uc05' then
-    -- Temuan yang belum diserahkan ke pos juga ditampilkan; klaimnya tetap nonaktif sampai Tersedia (UC-13).
+    -- Temuan yang masih menunggu penyerahan bisa dicocokkan, tetapi belum bisa diklaim.
     return query
       select t.id, t.barang_kategori, t.lokasi, t.tanggal_penemuan, public.path_potongan_foto(t.foto_barang)
       from public.laporan_temuan t
-      where t.status_laporan in ('Menunggu Penyerahan', 'Tersedia')
+      where (
+        t.status_laporan in ('Tersedia', 'Menunggu Verifikasi')
+        or (t.status_laporan = 'Menunggu Penyerahan' and (t.batas_penyerahan is null or t.batas_penyerahan > now()))
+      )
+        and t.id_pembuat is distinct from (select auth.uid())
         and t.barang_kategori = p_kategori
         and strpos(lower(t.barang_nama), lower(trim(p_nama))) > 0
         and exists (select 1 from unnest(p_lokasi) l where lower(trim(l)) = lower(trim(t.lokasi)));
@@ -250,8 +254,7 @@ revoke all on function public.tandai_kadaluarsa_uc10() from public, anon;
 grant execute on function public.tandai_kadaluarsa_uc10() to authenticated;
 
 -- F. UC-15 Verifikasi Klaim -----------------------------------------------------------------------
--- Petugas mencocokkan NRP pada KTM, bukan nama, karena nama profil bisa diubah pengguna (UC-04) dan
--- NRP tidak. Kolom nama_ktm berganti nama menjadi identitas_ktm: baris lama berisi nama, baris baru NRP.
+-- UC-15 mencocokkan nama pada KTM. Gunakan kolom identitas_ktm supaya rekaman verifikasi lama tetap tersimpan.
 do $$
 begin
   if exists (select 1 from information_schema.columns
@@ -340,10 +343,10 @@ begin
 end;
 $$;
 
--- Nama parameter berubah (p_nama_ktm menjadi p_nrp_ktm), jadi fungsi lama harus di-drop dulu.
+-- Pasang ulang RPC supaya deployment yang pernah memakai parameter p_nrp_ktm dapat beralih ke p_nama_ktm.
 drop function if exists public.putuskan_klaim_uc15(uuid, text, text, text[]);
 create function public.putuskan_klaim_uc15(
-  p_id uuid, p_hasil text, p_nrp_ktm text, p_bukti_penguat text[] default '{}'
+  p_id uuid, p_hasil text, p_nama_ktm text, p_bukti_penguat text[] default '{}'
 )
 returns text
 language plpgsql
@@ -354,9 +357,8 @@ declare
   v_petugas uuid := (select auth.uid());
   v_klaim record;
   v_bukti text[];
-  v_sisa integer;
   v_lain record;
-  v_nrp_ktm text := regexp_replace(coalesce(p_nrp_ktm, ''), '\s', '', 'g');
+  v_nama_ktm text := trim(coalesce(p_nama_ktm, ''));
 begin
   if not public.is_petugas() then
     raise exception 'Halaman ini khusus untuk Petugas';
@@ -370,7 +372,7 @@ begin
 
   select k.id, k.nomor_pengajuan_klaim as nomor_pengajuan, k.status, k.id_pengaju, t.id as id_laporan, t.id_pembuat,
          t.barang_nama, t.status_laporan::text as status_laporan, pos.nama as pos_drop_off,
-         p.nrp as pengaju_nrp
+         coalesce(trim(p.nama), '') as pengaju_nama
     into v_klaim
     from public.klaim k
     join public.laporan_temuan t on t.id = k.id_laporan
@@ -385,7 +387,7 @@ begin
   if v_klaim.id_pengaju = v_petugas then
     raise exception 'Petugas tidak dapat memverifikasi klaimnya sendiri';
   end if;
-  if v_klaim.id_pengaju is null then
+  if v_klaim.id_pengaju is null or v_klaim.pengaju_nama = '' then
     raise exception 'Profil pengklaim belum lengkap untuk diperiksa';
   end if;
   if v_klaim.status <> 'Diajukan' then
@@ -394,16 +396,11 @@ begin
   if p_hasil is null or p_hasil not in ('Cocok', 'Tidak Cocok') then
     raise exception 'Pilih hasil verifikasi';
   end if;
-  -- Akun tanpa NRP adalah akun @its.ac.id buatan pengelola (UC-01), jadi tidak punya KTM untuk dicocokkan.
-  if v_klaim.pengaju_nrp is null then
-    raise exception 'Pengklaim belum memiliki NRP, jadi identitasnya tidak dapat dicocokkan dengan KTM';
+  if v_nama_ktm = '' then
+    raise exception 'Isi nama yang tertulis pada KTM pengklaim';
   end if;
-  if v_nrp_ktm = '' then
-    raise exception 'Isi NRP yang tertulis pada KTM pengklaim';
-  end if;
-  -- alt [identitas pada KTM berbeda]: hanya bisa ditunda
-  if v_nrp_ktm <> v_klaim.pengaju_nrp then
-    raise exception 'NRP pada KTM tidak sesuai dengan identitas pemilik Klaim';
+  if lower(v_nama_ktm) <> lower(v_klaim.pengaju_nama) then
+    raise exception 'Nama pada KTM tidak sesuai dengan identitas pemilik Klaim';
   end if;
   if v_klaim.status_laporan not in ('Menunggu Verifikasi', 'Tersedia') then
     raise exception 'Status laporan "%" tidak dapat diverifikasi lagi', v_klaim.status_laporan;
@@ -418,7 +415,7 @@ begin
                 'Kartu identitas sesuai ditemukan di dalam Barang.');
 
   insert into public.verifikasi_klaim (id_klaim, id_petugas, hasil, identitas_ktm, bukti_penguat)
-    values (p_id, v_petugas, p_hasil, v_nrp_ktm, v_bukti);
+    values (p_id, v_petugas, p_hasil, v_nama_ktm, v_bukti);
 
   if p_hasil = 'Cocok' then
     update public.klaim set status = 'Terverifikasi' where id = p_id;
@@ -453,10 +450,8 @@ begin
     perform public.buat_notifikasi(v_klaim.id_pengaju, 'Hasil Verifikasi Klaim',
       'Klaim ' || v_klaim.nomor_pengajuan || ' ditolak karena bukti dan jawaban tidak cocok.',
       null, null, p_id);
-    -- Barang kembali Tersedia kalau tidak ada klaim lain yang masih menunggu.
-    select count(*) into v_sisa from public.klaim
-      where id_laporan = v_klaim.id_laporan and status = 'Diajukan';
-    if v_sisa = 0 then
+    -- UC-15 alt 4: barang kembali Tersedia; klaim lainnya tetap dapat diperiksa.
+    if v_klaim.status_laporan <> 'Tersedia' then
       update public.laporan_temuan set status_laporan = 'Tersedia' where id = v_klaim.id_laporan;
       insert into public.riwayat_status_laporan (jenis_laporan, id_laporan, status, keterangan, id_pengubah)
         values ('Temuan', v_klaim.id_laporan, 'Tersedia', 'Klaim ditolak', v_petugas);

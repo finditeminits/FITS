@@ -6,7 +6,9 @@ import { formatTanggal } from '../../lib/fits/laporan-temuan';
 import { ambilRepositori } from '../../lib/fits/repositori';
 import type { InfoPublik } from '../../lib/fits/tipe';
 import { Bertahap, KartuTautan } from './gerak';
-import { pilihTemuanTerbaru } from './pilih-temuan';
+import { LencanaStatus } from './umum';
+
+const JUMLAH_TERBARU = 3;
 
 export function TemuanTerbaru() {
   // undefined = masih memuat, null = gagal dimuat
@@ -16,8 +18,8 @@ export function TemuanTerbaru() {
     let aktif = true;
     async function muat() {
       try {
-        const semua = await ambilRepositori().ambilDaftarPublik();
-        if (aktif) setDaftar(pilihTemuanTerbaru(semua));
+        const temuan = await ambilRepositori().ambilTemuanTerbaru(JUMLAH_TERBARU);
+        if (aktif) setDaftar(temuan);
       } catch {
         // Termasuk saat .env.local belum berisi konfigurasi Supabase.
         if (aktif) setDaftar(null);
@@ -35,7 +37,7 @@ export function TemuanTerbaru() {
     {daftar.map((item) => <KartuTautan className="home-find-card" href={`/barang-temuan/${item.id}`} key={item.id} angkat={2}>
       <img src={item.fotoBarang} alt={item.namaBarang} />
       <span className="find-copy"><strong>{item.namaBarang}</strong><span>{item.lokasi}</span><small>{formatTanggal(item.tanggalPenemuan)}</small></span>
-      <span className="find-status">{item.statusLaporan}</span>
+      <span className="find-status"><LencanaStatus status={item.statusLaporan} /></span>
     </KartuTautan>)}
   </Bertahap>;
 }

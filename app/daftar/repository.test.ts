@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isEmailITS, isKataSandiValid, periksaIsian, PESAN_EMAIL_ITS } from './repository';
+import { bacaTautanVerifikasi, isEmailITS, isKataSandiValid, periksaIsian, PESAN_EMAIL_ITS } from './repository';
 
 describe('UC-01 aturan email ITS (berdomain its.ac.id)', () => {
   it('menerima its.ac.id dan subdomainnya, termasuk student.its.ac.id', () => {
@@ -42,5 +42,17 @@ describe('UC-01 periksaIsian', () => {
   it('kata sandi pendek atau tidak sama ditolak (alternate 3)', () => {
     expect(isKataSandiValid('pendek', 'pendek')).toBe(false);
     expect(periksaIsian({ ...lengkap, ulangan: 'berbeda123' }).ulangan).toBeDefined();
+  });
+});
+
+describe('UC-01 tautan verifikasi', () => {
+  it('memerlukan token pendaftaran yang lengkap dan menolak tautan dengan galat', () => {
+    const asal = 'https://fits.example/daftar/terverifikasi';
+    const token = 'access_token=akses&refresh_token=refresh';
+    expect(bacaTautanVerifikasi(new URL(asal))).toBeNull();
+    expect(bacaTautanVerifikasi(new URL(`${asal}#${token}&type=recovery`))).toBeNull();
+    expect(bacaTautanVerifikasi(new URL(`${asal}?error_code=otp_expired#${token}&type=signup`))).toBeNull();
+    expect(bacaTautanVerifikasi(new URL(`${asal}#${token}&type=signup`)))
+      .toEqual({ access_token: 'akses', refresh_token: 'refresh' });
   });
 });

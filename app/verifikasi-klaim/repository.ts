@@ -70,14 +70,12 @@ export async function ambilVerifikasi(id: string): Promise<DataVerifikasi | null
 }
 
 // nyatakanCocok(petugas, buktiPenguat) / nyatakanTidakCocok(petugas); semua perubahan dalam satu transaksi di database.
-// Identitas dicocokkan lewat NRP pada KTM, karena nama profil bisa diubah pengguna (UC-04) dan NRP tidak.
-export async function putuskanKlaim(id: string, hasil: 'Cocok' | 'Tidak Cocok', nrpKtm: string, buktiPenguat: string[]): Promise<string | null> {
+export async function putuskanKlaim(id: string, hasil: 'Cocok' | 'Tidak Cocok', namaKtm: string, buktiPenguat: string[]): Promise<string | null> {
   if (!supabase) return 'Konfigurasi Supabase belum tersedia.';
-  const nrp = nrpKtm.replace(/\s/g, '');
-  if (!nrp) return 'Isi NRP yang tertulis pada KTM pengklaim.';
-  if (!/^[0-9]{10}$/.test(nrp)) return 'NRP pada KTM terdiri dari 10 digit angka.';
+  const nama = namaKtm.trim();
+  if (!nama) return 'Isi nama yang tertulis pada KTM pengklaim.';
   const { error } = await supabase.rpc('putuskan_klaim_uc15', {
-    p_id: id, p_hasil: hasil, p_nrp_ktm: nrp,
+    p_id: id, p_hasil: hasil, p_nama_ktm: nama,
     p_bukti_penguat: buktiPenguat.filter((b) => PILIHAN_BUKTI_PENGUAT.includes(b)),
   });
   return error ? error.message : null;

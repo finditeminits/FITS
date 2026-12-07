@@ -21,7 +21,7 @@ function VerifikasiKlaim() {
   const [data, setData] = useState<DataVerifikasi | null>(null);
   const [galatMuat, setGalatMuat] = useState('');
   const [konfirmasi, setKonfirmasi] = useState<'Cocok' | 'Tidak Cocok' | null>(null);
-  const [nrpKtm, setNrpKtm] = useState('');
+  const [namaKtm, setNamaKtm] = useState('');
   const [bukti, setBukti] = useState<string[]>([]);
   const [galat, setGalat] = useState('');
   const [ditunda, setDitunda] = useState(false);
@@ -32,7 +32,7 @@ function VerifikasiKlaim() {
   }, []);
 
   async function buka(id: string) {
-    setGalat(''); setDitunda(false); setNrpKtm(''); setBukti([]); setKonfirmasi(null);
+    setGalat(''); setDitunda(false); setNamaKtm(''); setBukti([]); setKonfirmasi(null);
     const klaim = await ambilVerifikasi(id);
     if (!klaim) throw new Error('Klaim tidak tersedia.');
     setData(klaim);
@@ -50,7 +50,7 @@ function VerifikasiKlaim() {
     if (!data || proses) return;
     setProses(true); setGalat(''); setDitunda(false); setKonfirmasi(null);
     try {
-      const pesan = await putuskanKlaim(data.id, hasil, nrpKtm, bukti);
+      const pesan = await putuskanKlaim(data.id, hasil, namaKtm, bukti);
       if (pesan) { setGalat(pesan); return; }
       await buka(data.id);
     } catch {
@@ -132,7 +132,7 @@ function VerifikasiKlaim() {
           <Link href="/petugas" className="uc15-tombol">Ke Halaman Petugas</Link>
         </article> : data.status === 'Diajukan' && ['Menunggu Verifikasi', 'Tersedia'].includes(data.status_laporan) ? <form className="uc15-form" onSubmit={(e) => e.preventDefault()}>
           <h2 className="uc15-judul">Pemeriksaan Identitas</h2>
-          <label>NRP pada KTM<input value={nrpKtm} onChange={(e) => setNrpKtm(e.target.value)} inputMode="numeric" autoComplete="off" placeholder="Tulis NRP yang tertera pada KTM" /></label>
+          <label>Nama pada KTM<input value={namaKtm} onChange={(e) => setNamaKtm(e.target.value)} autoComplete="off" placeholder="Tulis nama yang tertera pada KTM" /></label>
           <fieldset><legend>Bukti Fisik Penguat Klaim</legend>
             {PILIHAN_BUKTI_PENGUAT.map((b) => <label key={b} className="uc15-centang">
               <input type="checkbox" checked={bukti.includes(b)} onChange={(e) => setBukti(e.target.checked ? [...bukti, b] : bukti.filter((x) => x !== b))} />{b}

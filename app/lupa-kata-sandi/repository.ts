@@ -51,11 +51,18 @@ export function periksaSandiBaru(isian: IsianSandiBaru): GalatSandiBaru {
 // Simpan ditangani sama dengan alternate 4: kembali ke Halaman Lupa Kata Sandi.
 export type HasilSimpanSandi = { jenis: 'tersimpan' } | { jenis: 'tautan-tidak-berlaku' } | { jenis: 'galat'; pesan: string };
 
+const GALAT_SESI_PEMULIHAN = new Set([
+  'bad_jwt', 'otp_expired', 'session_expired', 'session_not_found',
+  'refresh_token_not_found', 'refresh_token_already_used',
+]);
+
 export function bacaHasilSimpan(sesiSiap: boolean, error: { code?: string; message: string } | null): HasilSimpanSandi {
   if (!sesiSiap) return { jenis: 'tautan-tidak-berlaku' };
   if (!error) return { jenis: 'tersimpan' };
   if (error.code === 'same_password') return { jenis: 'galat', pesan: 'Kata sandi baru harus berbeda dari kata sandi lama.' };
-  if (/session|expired|invalid/i.test(error.message)) return { jenis: 'tautan-tidak-berlaku' };
+  const sesiTidakBerlaku = error.code ? GALAT_SESI_PEMULIHAN.has(error.code)
+    : /auth session missing|(?:invalid|expired) (?:jwt|refresh token)|(?:jwt|refresh token) (?:expired|not found)/i.test(error.message);
+  if (sesiTidakBerlaku) return { jenis: 'tautan-tidak-berlaku' };
   return { jenis: 'galat', pesan: 'Kata sandi belum tersimpan: ' + error.message };
 }
 

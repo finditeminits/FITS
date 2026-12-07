@@ -20,8 +20,7 @@ create unique index if not exists laporan_temuan_satu_menunggu_per_pengguna
   on public.laporan_temuan (id_pembuat)
   where status_laporan = 'Menunggu Penyerahan';
 
--- buat_laporan_temuan_uc07 didefinisikan di penyesuaian_spesifikasi_uc.sql bagian B (pos terdekat,
--- foto acak, merek dan tipe terpisah). Versi lama di sini dihapus supaya menjalankan ulang file ini
--- tidak memunculkan fungsi kedua dengan argumen lama.
-drop function if exists public.buat_laporan_temuan_uc07(text, text, text, text, text, date, text, text[], text[]);
+-- penyesuaian_spesifikasi_uc.sql bagian B memasang RPC buat_laporan_temuan_uc07.
+-- Penggantian fungsi lama dilakukan di transaksi pemasangan tersebut supaya RPC tetap tersedia
+-- selama tabel, bucket, dan indeks dipersiapkan.
 commit;

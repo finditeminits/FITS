@@ -95,7 +95,7 @@ export async function gantiPertanyaan(idPertanyaan: string, teks: string, jawaba
 
 // F-6: batas penyerahan 24 jam sejak laporan dibuat (UC-07). Lewat batas, laporan akan dibatalkan otomatis.
 export function lewatBatas(batas: string | null, sekarang: Date = new Date()): boolean {
-  return !!batas && new Date(batas).getTime() < sekarang.getTime();
+  return !!batas && new Date(batas).getTime() <= sekarang.getTime();
 }
 
 export function waktuWIB(nilai: string): string {

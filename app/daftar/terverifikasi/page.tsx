@@ -2,33 +2,40 @@
 
 // UC-01: halaman tujuan tautan verifikasi di email.
 // Supabase memproses tautan dan mengaktifkan akun; halaman ini menampilkan hasilnya.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '../../supabase';
+import { bacaTautanVerifikasi } from '../repository';
 
 type Keadaan = { status: 'memuat' } | { status: 'berhasil'; nama: string } | { status: 'gagal'; pesan: string };
 
+const TAUTAN_TIDAK_BERLAKU: Keadaan = {
+  status: 'gagal', pesan: 'Tautan verifikasi tidak berlaku atau sudah dipakai.',
+};
+
+async function periksaVerifikasi(): Promise<Keadaan> {
+  const alamat = new URL(window.location.href);
+  const token = bacaTautanVerifikasi(alamat);
+  if (alamat.hash || alamat.search) window.history.replaceState(window.history.state, '', alamat.pathname);
+  if (!token) return TAUTAN_TIDAK_BERLAKU;
+  if (!supabase) return { status: 'gagal', pesan: 'Konfigurasi Supabase belum tersedia.' };
+  const { data, error } = await supabase.auth.setSession(token);
+  if (error || !data.user?.email_confirmed_at) return TAUTAN_TIDAK_BERLAKU;
+  const nama = data.user.user_metadata?.nama;
+  return { status: 'berhasil', nama: typeof nama === 'string' ? nama : '' };
+}
+
 export default function Terverifikasi() {
   const [keadaan, setKeadaan] = useState<Keadaan>({ status: 'memuat' });
+  const pemeriksaan = useRef<Promise<Keadaan> | null>(null);
 
   useEffect(() => {
-    const client = supabase;
-    if (!client) { setKeadaan({ status: 'gagal', pesan: 'Konfigurasi Supabase belum tersedia.' }); return; }
-    // Alternate 6: tautan kedaluwarsa atau sudah dipakai dikirim Supabase sebagai error di alamat.
-    const parameter = new URLSearchParams(window.location.hash.slice(1) || window.location.search);
-    const galat = parameter.get('error_description');
-    if (galat) { setKeadaan({ status: 'gagal', pesan: galat.replace(/\+/g, ' ') }); return; }
-
-    const tampilkan = (nama: unknown) => setKeadaan({ status: 'berhasil', nama: String(nama || '') });
-    const { data: langganan } = client.auth.onAuthStateChange((_, sesi) => {
-      if (sesi?.user) tampilkan(sesi.user.user_metadata?.nama);
-    });
-    client.auth.getSession().then(({ data }) => {
-      if (data.session?.user) tampilkan(data.session.user.user_metadata?.nama);
-      else setTimeout(() => setKeadaan((k) => k.status === 'memuat'
-        ? { status: 'gagal', pesan: 'Tautan verifikasi tidak berlaku atau sudah dipakai.' } : k), 3000);
-    });
-    return () => langganan.subscription.unsubscribe();
+    let aktif = true;
+    pemeriksaan.current ??= periksaVerifikasi().catch(() => ({
+      status: 'gagal', pesan: 'Verifikasi belum bisa diperiksa. Coba buka tautan lagi atau minta tautan baru.',
+    }));
+    void pemeriksaan.current.then(hasil => { if (aktif) setKeadaan(hasil); });
+    return () => { aktif = false; };
   }, []);
 
   return <main className="view-phone uc01">

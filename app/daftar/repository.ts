@@ -45,9 +45,19 @@ export function periksaIsian(isian: IsianDaftar): GalatIsian {
 
 // Tautan verifikasi di email mengarah ke halaman ini.
 function alamatVerifikasi(): string {
-  // Tautan Verifikasi di email mengarah ke halaman ini. Alamat ini harus terdaftar di
-  // Supabase Auth > URL Configuration > Redirect URLs. Alamat lama /uc01/terverifikasi tetap dialihkan oleh next.config.mjs.
-  return `${window.location.origin}/daftar/terverifikasi`;
+  // Callback ini terdaftar di Supabase. Next.js meneruskan ke halaman verifikasi.
+  return `${window.location.origin}/uc01/terverifikasi`;
+}
+
+export function bacaTautanVerifikasi(alamat: URL) {
+  const fragmen = new URLSearchParams(alamat.hash.slice(1));
+  const adaGalat = ['error', 'error_code', 'error_description'].some(kunci =>
+    fragmen.has(kunci) || alamat.searchParams.has(kunci),
+  );
+  const access_token = fragmen.get('access_token');
+  const refresh_token = fragmen.get('refresh_token');
+  return !adaGalat && fragmen.get('type') === 'signup' && access_token && refresh_token
+    ? { access_token, refresh_token } : null;
 }
 
 // isTerpakai(nrp) -> daftar() -> terbitkanTautanVerifikasi() -> kirimKeEmail() (dikerjakan Supabase Auth)

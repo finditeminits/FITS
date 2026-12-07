@@ -11,7 +11,7 @@ export function isSupabaseSiap() {
 
 export const supabase = url && kunci && isSupabaseSiap() ? createClient(url, kunci, {
   auth: {
-    detectSessionInUrl: (alamat, params) => !/^\/(?:lupa-kata-sandi|uc03)\/reset\/?$/.test(alamat.pathname)
+    detectSessionInUrl: (alamat, params) => !/^\/(?:(?:lupa-kata-sandi|uc03)\/reset|(?:daftar|uc01)\/terverifikasi)\/?$/.test(alamat.pathname)
       && Boolean(params.access_token || params.error || params.error_description || params.error_code),
   },
 }) : null;

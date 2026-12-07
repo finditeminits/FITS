@@ -35,6 +35,7 @@ describe('UC-11 batas penyerahan 24 jam (F-6)', () => {
   const sekarang = new Date('2026-12-07T10:00:00Z');
   it('lewat batas bila waktu sekarang sudah melewati batas', () => {
     expect(lewatBatas('2026-12-07T09:59:00Z', sekarang)).toBe(true);
+    expect(lewatBatas('2026-12-07T10:00:00Z', sekarang)).toBe(true);
   });
   it('belum lewat bila batas masih di depan atau tidak ada', () => {
     expect(lewatBatas('2026-12-08T09:00:00Z', sekarang)).toBe(false);

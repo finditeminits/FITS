@@ -24,6 +24,8 @@ export function KepalaPelaporan({ judul, langkah, kembali, sibuk }: {
     if (langkahSebelumnya.current === langkah) return;
     langkahSebelumnya.current = langkah;
     window.scrollTo(0, 0);
+    // Di layar lebar yang bergulir adalah bingkai halaman, bukan window.
+    judulRef.current?.closest('main')?.scrollTo(0, 0);
     judulRef.current?.focus({ preventScroll: true });
   }, [langkah]);
 
