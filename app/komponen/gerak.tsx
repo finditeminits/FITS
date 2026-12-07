@@ -13,14 +13,8 @@ export function PenyediaGerak({ children }: { children: ReactNode }) {
   return <MotionConfig reducedMotion="user" transition={{ duration: 0.45, ease: LANDAI }}>{children}</MotionConfig>;
 }
 
-// Masuk halaman: naik pelan. Animasi tidak memakai opacity 0 supaya HTML dari server langsung
-// terlihat walaupun JavaScript belum selesai dimuat.
-export function TransisiHalaman({ children }: { children: ReactNode }) {
-  return <motion.div initial={{ y: 14 }} animate={{ y: 0 }} transition={{ duration: 0.4, ease: LANDAI }}>
-    {children}
-  </motion.div>;
-}
-
+// Animasi masuk tidak memakai opacity 0 supaya HTML dari server langsung terlihat
+// walaupun JavaScript belum selesai dimuat.
 export function Muncul({ children, jeda = 0, className, dari = 12 }: { children: ReactNode; jeda?: number; className?: string; dari?: number }) {
   return <motion.div className={className} initial={{ y: dari }} animate={{ y: 0 }} transition={{ duration: 0.5, delay: jeda, ease: LANDAI }}>
     {children}

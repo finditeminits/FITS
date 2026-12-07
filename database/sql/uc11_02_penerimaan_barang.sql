@@ -16,13 +16,17 @@ begin
       id_laporan uuid not null unique references public.laporan_temuan(id) on delete cascade,
       id_petugas uuid not null references auth.users(id),
       id_pos_drop_off uuid references public.pos_drop_off(id),
-      catatan_isi text not null check (length(trim(catatan_isi)) > 0),
+      catatan_isi text,
       created_at timestamptz not null default now()
     );
     alter table public.penerimaan_barang enable row level security;
     revoke all on public.penerimaan_barang from anon, authenticated;
   end if;
 end $$;
+
+-- Catatan isi Barang opsional; lepaskan kewajiban pada tabel dari pemasangan lama.
+alter table public.penerimaan_barang alter column catatan_isi drop not null;
+alter table public.penerimaan_barang drop constraint if exists penerimaan_barang_catatan_isi_check;
 
 -- Petugas perlu melihat Foto Barang dari bucket privat foto-temuan (UC-07) untuk mencocokkan Barang fisik.
 drop policy if exists "Foto temuan: lihat petugas" on storage.objects;
@@ -216,9 +220,6 @@ begin
   if v_laporan.id_pos_drop_off is null then
     raise exception 'Tetapkan Pos Drop-off sebelum menerima barang';
   end if;
-  if nullif(btrim(coalesce(p_catatan_isi, ''), E' \t\n\r'), '') is null then
-    raise exception 'Isi catatan isi Barang';
-  end if;
   select count(*) filter (where pv.status::text = 'Diganti'), count(*) filter (where pv.status::text = 'Draf')
     into v_diganti, v_draf
     from public.pertanyaan_verifikasi pv where pv.id_laporan = p_id;
@@ -230,7 +231,7 @@ begin
   end if;
 
   insert into public.penerimaan_barang (id_laporan, id_petugas, id_pos_drop_off, catatan_isi)
-    values (p_id, v_petugas, v_laporan.id_pos_drop_off, trim(p_catatan_isi));
+    values (p_id, v_petugas, v_laporan.id_pos_drop_off, nullif(btrim(p_catatan_isi, E' \t\n\r'), ''));
   update public.pertanyaan_verifikasi set status = 'Tervalidasi'
     where id_laporan = p_id and status::text = 'Draf';
   update public.laporan_temuan set status_laporan = 'Tersedia' where id = p_id;

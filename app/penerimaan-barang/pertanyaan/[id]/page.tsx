@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ambilPertanyaanPenemu, gantiPertanyaan } from '../../repository';
 import type { PertanyaanPenemu } from '../../types';
+import { Kerangka } from '../../../komponen/kerangka';
 import '../../penerimaan-barang.css';
 
 type Isian = Record<string, { teks: string; jawaban: string }>;
@@ -43,7 +44,7 @@ export default function GantiPertanyaan() {
   return <main className="view-phone uc11">
     <header className="view-header"><Link href={detail} aria-label="Kembali ke Detail Laporan"><img src="/uc16/6dca7.svg" alt="" /></Link><h1>Ganti Pertanyaan</h1></header>
     <section className="view-content">
-      {laporan === undefined && <p className="uc11-info">Memuat pertanyaan...</p>}
+      {laporan === undefined && <Kerangka bentuk="pertanyaan" />}
       {laporan === 'belum-masuk' && <p className="uc11-info">Masuk terlebih dahulu. <Link href={`/masuk?next=/penerimaan-barang/pertanyaan/${id}`}>Masuk</Link></p>}
       {laporan === null && <p className="uc11-info">Laporan tidak ditemukan di Laporan Saya.</p>}
       {data && <>

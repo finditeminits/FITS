@@ -8,6 +8,8 @@ import { SapaanBeranda } from './komponen/sapaan-beranda';
 import { Bertahap, KartuTautan, Muncul } from './komponen/gerak';
 import { LoncengNotifikasi } from './notifikasi/LoncengNotifikasi';
 import { TemuanTerbaru } from './komponen/temuan-terbaru';
+import { IkonNav } from './komponen/umum';
+import { KerangkaBeranda } from './komponen/kerangka';
 import { cekPetugas } from './verifikasi-klaim/repository';
 import { tujuanPemulihanDariBeranda } from '../lib/supabase/konfigurasi';
 import './home.css';
@@ -47,7 +49,7 @@ export default function Home() {
     return () => { aktif = false; };
   }, [sesi, router]);
 
-  if (sesi !== 'masuk') return <main className="home-phone"><p className="home-content" role="status">Memuat...</p></main>;
+  if (sesi !== 'masuk') return <main className="home-phone"><KerangkaBeranda /></main>;
 
   return <main className="home-phone">
     <header className="home-header">
@@ -78,7 +80,7 @@ export default function Home() {
 
     <nav className="home-nav" aria-label="Navigasi utama">
       {navigation.map(item => <Link href={item.href} key={item.label} className={item.active ? 'active' : ''} aria-current={item.active ? 'page' : undefined}>
-        <img src={item.icon} alt="" /><span>{item.label}</span>
+        <IkonNav src={item.icon} /><span>{item.label}</span>
       </Link>)}
     </nav>
   </main>;

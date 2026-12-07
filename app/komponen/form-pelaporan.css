@@ -6,7 +6,7 @@
 }
 
 .report-flow:has(> nav) {
-  --report-nav: calc(62px + env(safe-area-inset-bottom));
+  --report-nav: calc(72px + env(safe-area-inset-bottom));
 }
 
 .report-flow .report-header {
@@ -24,10 +24,6 @@
 
 .report-flow .content {
   @apply gap-2.5 px-5 pt-4 pb-5;
-}
-
-.report-stage:not([hidden]) {
-  animation: report-stage-in 220ms ease-out both;
 }
 
 .report-progress {
@@ -231,11 +227,6 @@
   @apply mt-0;
 }
 
-@keyframes report-stage-in {
-  from { opacity: .75; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 @media (min-width: 600px) {
   .report-flow {
     min-height: calc(100dvh - 40px);
@@ -243,8 +234,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .report-flow *,
-  .report-stage:not([hidden]) {
+  .report-flow * {
     animation: none;
     transition: none;
   }

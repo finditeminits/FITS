@@ -4,9 +4,9 @@
 import { supabase } from '../supabase';
 import type { DataPetugas, JenisDokumentasi, RiwayatTemuan } from './types';
 
-// Selama daftar belum dimuat, jumlah ditulis Memuat... supaya tidak terbaca 0.
+// Selama daftar belum dimuat, jumlah ditulis elipsis supaya tidak terbaca 0.
 export function ringkasJumlah(daftar: readonly unknown[] | null, satuan: string): string {
-  return daftar ? `${daftar.length} ${satuan}` : 'Memuat...';
+  return daftar ? `${daftar.length} ${satuan}` : '…';
 }
 
 export const JENIS_DOKUMENTASI: JenisDokumentasi[] = ['Foto Penyerahan', 'Tanda Tangan Digital'];

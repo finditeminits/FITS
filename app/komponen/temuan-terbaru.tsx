@@ -7,6 +7,7 @@ import { ambilRepositori } from '../../lib/fits/repositori';
 import type { InfoPublik } from '../../lib/fits/tipe';
 import { Bertahap, KartuTautan } from './gerak';
 import { LencanaStatus } from './umum';
+import { Kerangka } from './kerangka';
 
 const JUMLAH_TERBARU = 3;
 
@@ -29,7 +30,7 @@ export function TemuanTerbaru() {
     return () => { aktif = false; };
   }, []);
 
-  if (daftar === undefined) return <p className="m-0 text-xs text-gray-500" role="status">Memuat barang temuan...</p>;
+  if (daftar === undefined) return <Kerangka bentuk="temuan-beranda" />;
   if (daftar === null) return <p className="m-0 text-xs text-gray-500" role="status">Barang temuan belum bisa dimuat.</p>;
   if (!daftar.length) return <p className="m-0 text-xs text-gray-500">Belum ada barang temuan.</p>;
 

@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import IzinPush, { PeringatanIzinPush } from './IzinPush';
 import { ambilNotifikasi, ambilNotifikasiUntukDibuka, bukaNotifikasi } from './repository';
 import { NavBawah } from '../komponen/umum';
+import { Kerangka } from '../komponen/kerangka';
 import type { HasilNotifikasi, JenisNotifikasi, Notifikasi } from './types';
 
 // Pembeda visual tiap jenis notifikasi
@@ -62,7 +63,7 @@ export default function HalamanNotifikasi() {
       <h1 className="flex-1">Notifikasi</h1>
     </header>
     <section className="view-content">
-      {!hasil && <p className="m-0 text-xs text-gray-500">Memuat notifikasi...</p>}
+      {!hasil && <Kerangka bentuk="notifikasi" />}
       {hasil?.status === 'belum-masuk' && <div className="flex flex-col items-stretch gap-2.5 text-center text-[13px] text-gray-600">
         <p>Masuk terlebih dahulu untuk melihat notifikasi.</p>
         <Link href={tujuanLogin} className="grid h-11 place-items-center rounded-lg bg-[#ffcc29] font-bold text-gray-800 no-underline">Masuk</Link>

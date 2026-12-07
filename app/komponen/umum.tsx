@@ -13,10 +13,16 @@ const TAB: { label: Tab; href: string; ikon: string }[] = [
   { label: 'Profil', href: '/profil', ikon: '/uc12/5c528.svg' },
 ];
 
+// Ikon navigasi dipakai sebagai mask supaya warnanya mengikuti teks tautan,
+// bukan warna yang tertanam di berkas SVG.
+export function IkonNav({ src }: { src: string }) {
+  return <span aria-hidden="true" className="h-[19px] w-[19px] shrink-0 bg-current" style={{ mask: `url(${src}) center / contain no-repeat` }} />;
+}
+
 function BarBawah({ daftar, aktif, label, onNavigate }: { daftar: readonly { label: string; href: string; ikon: string }[]; aktif?: string; label: string; onNavigate?: LinkProps['onNavigate'] }) {
   return <nav className="sticky bottom-0 z-30 flex h-[72px] shrink-0 border-t border-[#dde1e7] bg-white" aria-label={label}>
     {daftar.map(tab => <Link key={tab.label} href={tab.href} onNavigate={onNavigate} className={'flex min-w-0 flex-1 flex-col items-center justify-center gap-[5px] px-1 text-center text-[11px] leading-tight no-underline ' + (tab.label === aktif ? 'border-t-2 border-[#073a75] font-semibold text-[#073a75]' : 'text-gray-500')} aria-current={tab.label === aktif ? 'page' : undefined}>
-      <img className="h-[19px] w-[19px]" src={tab.ikon} alt="" />
+      <IkonNav src={tab.ikon} />
       <span>{tab.label}</span>
     </Link>)}
   </nav>;

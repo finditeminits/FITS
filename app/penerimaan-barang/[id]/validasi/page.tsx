@@ -5,9 +5,10 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { KepalaHalaman } from '../../../komponen/umum';
+import { Kerangka } from '../../../komponen/kerangka';
 import { cekPetugas } from '../../../verifikasi-klaim/repository';
 import type { AksesPetugas } from '../../../verifikasi-klaim/types';
-import { adaMenungguGanti, ambilPenerimaan, bisaDiterima, lewatBatas, mintaGantiPertanyaan, periksaCatatanIsi, terimaBarang } from '../../repository';
+import { adaMenungguGanti, ambilPenerimaan, bisaDiterima, lewatBatas, mintaGantiPertanyaan, terimaBarang } from '../../repository';
 import type { DataPenerimaan, StatusPertanyaan } from '../../types';
 import '../../penerimaan-barang.css';
 
@@ -24,7 +25,6 @@ export default function ValidasiPertanyaan() {
   const [akses, setAkses] = useState<AksesPetugas | null>(null);
   const [laporan, setLaporan] = useState<DataPenerimaan | null | undefined>(undefined);
   const [catatan, setCatatan] = useState('');
-  const [catatanKosong, setCatatanKosong] = useState(false);
   const [galat, setGalat] = useState('');
   const [konfirmasiGanti, setKonfirmasiGanti] = useState<string | null>(null);
   const [proses, setProses] = useState(false);
@@ -50,10 +50,7 @@ export default function ValidasiPertanyaan() {
   async function terima(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!laporan || proses) return;
-    const galatCatatan = periksaCatatanIsi(catatan);
-    setCatatanKosong(!!galatCatatan);
-    setGalat(galatCatatan ?? '');
-    if (galatCatatan) return;
+    setGalat('');
     if (!bisaDiterima(laporan)) {
       setGalat('Penerimaan belum dapat disimpan. Periksa kembali batas waktu, Pos Drop-off, dan pertanyaan verifikasi.');
       return;
@@ -83,12 +80,12 @@ export default function ValidasiPertanyaan() {
   return <main className="view-phone uc11">
     <KepalaHalaman judul="Validasi Pertanyaan" labelKembali="Kembali ke Penerimaan Barang" kembali={`/penerimaan-barang/${id}`} />
     <section className="view-content">
-      {akses === null && <p className="uc11-info">Memeriksa akses...</p>}
+      {akses === null && <Kerangka bentuk="pertanyaan" />}
       {akses === 'tanpa-konfigurasi' && <p className="uc11-info">Konfigurasi Supabase belum tersedia.</p>}
       {akses === 'belum-masuk' && <p className="uc11-info">Masuk dengan akun Petugas terlebih dahulu. <Link href={`/masuk?next=/penerimaan-barang/${id}/validasi`}>Masuk</Link></p>}
       {akses === 'gagal' && <p className="uc11-galat" role="alert">Akses Petugas belum bisa diperiksa. Muat ulang halaman.</p>}
       {akses === 'bukan-petugas' && <p className="uc11-galat" role="alert">Halaman ini khusus untuk Petugas.</p>}
-      {akses === 'petugas' && laporan === undefined && <p className="uc11-info">Memuat pertanyaan...</p>}
+      {akses === 'petugas' && laporan === undefined && <Kerangka bentuk="pertanyaan" />}
       {akses === 'petugas' && laporan === null && !galat && <p className="uc11-info">Laporan Temuan tidak ditemukan.</p>}
       {laporan === null && galat && <p className="uc11-galat" role="alert">{galat}</p>}
       {akses === 'petugas' && laporan && <>
@@ -121,11 +118,8 @@ export default function ValidasiPertanyaan() {
         </div>}
 
         {laporan.status_laporan === 'Menunggu Penyerahan' && <form className="uc11-kartu" onSubmit={terima} noValidate>
-          <label className="uc11-label">Catatan isi Barang <span className="font-normal text-[#6b7280]">(wajib)</span>
-            <textarea rows={3} value={catatan} disabled={proses} aria-invalid={catatanKosong} onChange={(e) => {
-              setCatatan(e.target.value);
-              if (catatanKosong) { setCatatanKosong(false); setGalat(''); }
-            }} placeholder="Contoh: dompet berisi KTM, 2 kartu ATM, uang Rp50.000" />
+          <label className="uc11-label">Catatan isi Barang <span className="font-normal text-[#6b7280]">(opsional)</span>
+            <textarea rows={3} value={catatan} disabled={proses} onChange={(e) => setCatatan(e.target.value)} placeholder="Contoh: dompet berisi KTM, 2 kartu ATM, uang Rp50.000" />
           </label>
           {galat && <p className="uc11-galat" role="alert">{galat}</p>}
           <button type="submit" className="uc11-tombol" disabled={proses || !bisaDiterima(laporan)}>{proses ? 'Menyimpan...' : 'Terima Barang'}</button>

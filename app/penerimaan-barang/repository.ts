@@ -43,10 +43,6 @@ export async function mintaGantiPertanyaan(idPertanyaan: string): Promise<string
   return error ? error.message : null;
 }
 
-export function periksaCatatanIsi(catatan: string): string | null {
-  return catatan.trim() ? null : 'Isi catatan isi Barang terlebih dahulu.';
-}
-
 // Alternate 2: tekanTombolTolakPenerimaan(alasan) -> status tetap Menunggu Penyerahan, tercatat di Riwayat Status
 export async function tolakPenerimaan(id: string, alasan: string): Promise<string | null> {
   if (!supabase) return 'Konfigurasi Supabase belum tersedia.';
@@ -70,9 +66,7 @@ export function bisaDiterima(laporan: DataPenerimaan, sekarang = new Date()): bo
 // tekanTombolTerimaBarang(catatanIsi) -> simpanPenerimaan() -> validasiPertanyaan() -> ubahStatus(Tersedia)
 export async function terimaBarang(id: string, catatanIsi: string): Promise<{ nomor: string } | { galat: string }> {
   if (!supabase) return { galat: 'Konfigurasi Supabase belum tersedia.' };
-  const galat = periksaCatatanIsi(catatanIsi);
-  if (galat) return { galat };
-  const { data, error } = await supabase.rpc('terima_barang_uc11', { p_id: id, p_catatan_isi: catatanIsi.trim() });
+  const { data, error } = await supabase.rpc('terima_barang_uc11', { p_id: id, p_catatan_isi: catatanIsi.trim() || null });
   if (error) return { galat: error.message };
   if (typeof data !== 'string' || !data) return { galat: 'Hasil penerimaan belum bisa dipastikan. Periksa status laporan.' };
   return { nomor: data };

@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { alamatVerifikasi, ambilKlaimDiajukan, cariKlaim } from './repository';
 import type { KlaimDiajukan } from './types';
+import { Kerangka } from '../komponen/kerangka';
 import './verifikasi-klaim.css';
 
 function waktu(nilai: string) {
@@ -52,7 +53,8 @@ export default function PencarianKlaim() {
       <button type="submit" disabled={proses}>{proses ? 'Mencari...' : 'Cari Klaim'}</button>
       {galatCari && <p className="uc15-galat" role="alert">{galatCari}</p>}
     </form>
-    <div className="work-heading"><h2>Klaim Diajukan</h2><span>{daftar ? `${daftar.length} klaim` : 'Memuat...'}</span></div>
+    <div className="work-heading"><h2>Klaim Diajukan</h2><span>{daftar ? `${daftar.length} klaim` : '…'}</span></div>
+    {!daftar && <Kerangka bentuk="daftar-kerja" />}
     {daftar?.map((k) => <article className="work-card" key={k.id}>
       <strong>{k.barang_nama}</strong>
       <span className="uc15-kecil">{k.nomor_pengajuan} • {k.pengaju_nama}</span>

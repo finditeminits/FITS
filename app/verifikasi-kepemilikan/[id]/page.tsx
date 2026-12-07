@@ -10,6 +10,7 @@ import { tafsirkanPenolakanKlaim } from '../../../lib/fits/klaim';
 import { ambilKlienSupabase } from '../../../lib/supabase/klien';
 import { KepalaHalaman, NavBawah, Pemberitahuan } from '../../komponen/umum';
 import { FormVerifikasi } from '../../komponen/verifikasi';
+import { Kerangka } from '../../komponen/kerangka';
 
 // UC-14: Halaman Verifikasi Kepemilikan (Mengisi Jawaban Verifikasi Rahasia)
 export default function HalamanJawabanVerifikasi() {
@@ -98,7 +99,7 @@ export default function HalamanJawabanVerifikasi() {
       ) : galat ? <section className="view-content">
         <Pemberitahuan nada="bahaya">{galat}</Pemberitahuan>
         <Link className="tombol-utama" href={detail}>Kembali ke Detail Barang</Link>
-      </section> : <section className="view-content" aria-busy="true">Memuat pertanyaan verifikasi...</section>}
+      </section> : <section className="view-content" aria-busy="true"><Kerangka bentuk="verifikasi" /></section>}
 
       <NavBawah aktif="Temuan" />
     </main>

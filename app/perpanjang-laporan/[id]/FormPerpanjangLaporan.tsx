@@ -7,6 +7,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { isKadaluarsa } from '../../laporan/repository';
 import { ambilLaporan, bolehDiperpanjang, formatTanggal, isGalatKadaluarsa, perpanjang, pilihanDurasi, urlDetailLaporan, urlSetelahKadaluarsa, urlSetelahPerpanjang } from '../repository';
 import type { LaporanPerpanjangan } from '../types';
+import { Kerangka } from '../../komponen/kerangka';
 
 export default function FormPerpanjangLaporan() {
   const { id } = useParams<{ id: string }>();
@@ -45,7 +46,7 @@ export default function FormPerpanjangLaporan() {
   return <main className="view-phone uc10">
     <header className="view-header"><Link href={detail} aria-label="Kembali ke Detail Laporan"><img src="/uc10/arrow-left.svg" alt="" /></Link><h1>Perpanjang Laporan</h1></header>
     <section className="view-content">
-      {laporan === undefined && <p className="m-0 text-xs text-gray-500">Memuat laporan...</p>}
+      {laporan === undefined && <Kerangka bentuk="perpanjang" />}
       {laporan === 'belum-masuk' && <p className="m-0 text-xs text-gray-500">Masuk terlebih dahulu. <Link href={`/masuk?next=${encodeURIComponent(`/perpanjang-laporan/${id}`)}`}>Masuk</Link></p>}
       {laporan === 'gagal' && <p className="m-0 text-xs text-red-700" role="alert">Laporan belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.</p>}
       {laporan === null && <p className="m-0 text-xs text-gray-500">Laporan tidak ditemukan.</p>}

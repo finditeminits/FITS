@@ -12,6 +12,7 @@ import { KepalaHalaman, LencanaStatus, NavPetugas } from '../komponen/umum';
 import { Bertahap, ItemBertahap, KartuTautan } from '../komponen/gerak';
 import type { StatusLaporan } from '../../lib/fits/tipe';
 import logo from '../logo.png';
+import { Kerangka } from '../komponen/kerangka';
 import { cekPetugas } from '../verifikasi-klaim/repository';
 import PencarianKlaim from '../verifikasi-klaim/pencarian-klaim';
 import { ambilMenungguPenyerahan } from '../penerimaan-barang/repository';
@@ -126,7 +127,7 @@ function HalamanPetugas() {
       </header>}
 
     {akses !== 'petugas' ? <section className="home-content">
-      {akses === null && <p className="officer-note">Memeriksa akses...</p>}
+      {akses === null && <Kerangka bentuk="petugas" />}
       {akses === 'tanpa-konfigurasi' && <p className="officer-note">Konfigurasi Supabase belum tersedia.</p>}
       {akses === 'belum-masuk' && <p className="officer-note">Masuk dengan akun Petugas terlebih dahulu. <Link href="/masuk?next=/petugas">Masuk</Link></p>}
       {akses === 'gagal' && <p className="uc16-galat" role="alert">Akses Petugas belum bisa diperiksa. Muat ulang halaman untuk mencoba lagi.</p>}
@@ -136,7 +137,6 @@ function HalamanPetugas() {
       {pesan.diterima && <p className="uc16-berhasil" role="status">Barang {pesan.diterima} berhasil diterima. Status laporan kini Tersedia.</p>}
       {pesan.penerimaan === 'ditolak' && <p className="uc16-galat" role="status">Penerimaan {pesan.nomor || 'barang'} ditolak. Status laporan tetap Menunggu Penyerahan.</p>}
       {typeof data === 'string' && <p className="uc16-galat" role="alert">{data}</p>}
-      {data === null && <p className="officer-note" role="status">Memuat pekerjaan...</p>}
       {hasil && <>
         <p className="uc16-berhasil" role="status">Status laporan berhasil diperbarui menjadi Selesai.</p>
         <article className="work-card claim-card">
@@ -144,7 +144,7 @@ function HalamanPetugas() {
           <div className="work-status"><span>{hasil.barang_nama} • {hasil.nomor_laporan}</span><span className="badge green">Selesai</span></div>
           <p>{hasil.pos_drop_off ?? 'Pos Drop-off'} • Klaim {hasil.nomor_pengajuan}</p>
           <strong>Riwayat Status</strong>
-          {riwayatHasil === null && <p className="officer-note" role="status">Memuat riwayat...</p>}
+          {riwayatHasil === null && <Kerangka bentuk="riwayat" />}
           {typeof riwayatHasil === 'string' && <p className="uc16-galat" role="alert">{riwayatHasil}</p>}
           {Array.isArray(riwayatHasil) && <ol className="m-0 flex list-none flex-col gap-1.5 p-0 text-xs">{riwayatHasil.map((r, i) =>
             <li key={i} className="flex flex-col"><b>{r.status}</b><span className="text-gray-600">{r.keterangan} • {waktuRiwayat(r.waktu)}</span></li>)}</ol>}
@@ -162,6 +162,7 @@ function HalamanPetugas() {
             <strong>Serah Terima</strong><span>Lihat antrean penerimaan dan serah terima.</span>
           </KartuTautan>
         </Bertahap>
+        {data === null && <Kerangka bentuk="statistik" />}
         {isi && <div className="stats">
           <div><strong>{isi.pekerjaan.length}</strong><span>Laporan Diklaim</span></div>
           <div><strong>{isi.jumlah_tersedia}</strong><span>Barang Tersedia</span></div>
@@ -173,6 +174,7 @@ function HalamanPetugas() {
       {halamanSerahTerima && <>
         <div id="menunggu-penyerahan" className="home-section-heading scroll-mt-24"><h2>Menunggu Penyerahan</h2><span className="text-[11px] text-gray-500">{typeof penyerahan === 'string' ? '' : ringkasJumlah(penyerahan, 'laporan')}</span></div>
         {typeof penyerahan === 'string' && <p className="uc16-galat" role="alert">{penyerahan}</p>}
+        {penyerahan === null && <Kerangka bentuk="daftar-kerja" />}
         {Array.isArray(penyerahan) && penyerahan.length > 0 && <Bertahap className="home-recent-list">
           {penyerahan.map((l) => <ItemBertahap key={l.id}><article className="work-card">
             <div className="flex items-start justify-between gap-3">
@@ -185,6 +187,7 @@ function HalamanPetugas() {
         </Bertahap>}
         {Array.isArray(penyerahan) && !penyerahan.length && <p className="home-recent-empty">Tidak ada barang yang menunggu penyerahan.</p>}
       </>}
+      {halamanSerahTerima && data === null && <Kerangka bentuk="daftar-kerja" />}
       {halamanSerahTerima && isi && <>
         <div className="home-section-heading"><h2>Menunggu Serah Terima</h2><span className="text-[11px] text-gray-500">{isi.pekerjaan.length} laporan</span></div>
         {isi.pekerjaan.length > 0 && <Bertahap className="home-recent-list">

@@ -135,10 +135,6 @@
   @apply flex-col items-center justify-center gap-[5px] text-[11px] text-fits-muted no-underline;
 }
 
-.view-nav img {
-  @apply w-[19px] h-[19px];
-}
-
 .view-nav .active {
   @apply [border-top:2px_solid_#073a75] text-fits-navy font-semibold;
 }

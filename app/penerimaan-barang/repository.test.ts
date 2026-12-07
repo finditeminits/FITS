@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adaMenungguGanti, bisaDiterima, lewatBatas, periksaCatatanIsi } from './repository';
+import { adaMenungguGanti, bisaDiterima, lewatBatas } from './repository';
 import type { DataPenerimaan, StatusPertanyaan } from './types';
 
 function laporan(status: string, pertanyaan: StatusPertanyaan[]): DataPenerimaan {
@@ -31,11 +31,6 @@ describe('UC-11 Menerima Penyerahan Barang Temuan', () => {
     expect(bisaDiterima({ ...data, id_pos_drop_off: null }, sekarang)).toBe(false);
     expect(bisaDiterima({ ...data, batas_penyerahan: '2026-12-08T10:00:00Z' }, sekarang)).toBe(false);
     expect(bisaDiterima({ ...data, batas_penyerahan: '2026-12-08T10:00:01Z' }, sekarang)).toBe(true);
-  });
-
-  it('catatan isi Barang wajib', () => {
-    expect(periksaCatatanIsi('  ')).toMatch(/catatan isi/);
-    expect(periksaCatatanIsi('Dompet berisi KTM')).toBeNull();
   });
 });
 
