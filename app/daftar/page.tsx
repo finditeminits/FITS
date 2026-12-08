@@ -25,7 +25,7 @@ export default function DaftarAkun() {
   const [pesan, setPesan] = useState('');
   const [proses, setProses] = useState(false);
   // Tiap isian kata sandi punya tombol mata sendiri.
-  const [lihatSandi, setLihatSandi] = useState<Partial<Record<'kataSandi' | 'ulangan', boolean>>>({});
+  const [lihatSandi, setLihatSandi] = useState(false);
 
   const ubah = (nama: NamaIsian, nilai: string) => setIsian({ ...isian, [nama]: nilai });
 
@@ -72,10 +72,10 @@ export default function DaftarAkun() {
         {(['kataSandi', 'ulangan'] as const).map((nama) => <label key={nama} className={galat[nama] ? '[&_input]:!border-red-600 [&_input]:!bg-red-50' : ''}>
           <span>{nama === 'kataSandi' ? 'Kata Sandi' : 'Ulangi Kata Sandi'} <span className="text-red-600">*</span></span>
           <span className="relative block [&_button]:absolute [&_button]:top-3 [&_button]:right-2.5 [&_button]:cursor-pointer [&_button]:border-0 [&_button]:bg-transparent [&_button]:p-0 [&_img]:block [&_img]:h-5 [&_img]:w-5">
-            <input type={lihatSandi[nama] ? 'text' : 'password'} name={nama} autoComplete="new-password"
+            <input type={lihatSandi ? 'text' : 'password'} name={nama} autoComplete="new-password"
               placeholder={nama === 'kataSandi' ? 'Buat kata sandi (min. 8 karakter)' : 'Ulangi kata sandi'}
               value={isian[nama]} onChange={(e) => ubah(nama, e.target.value)} />
-            <TombolLihatSandi tampil={!!lihatSandi[nama]} ubah={() => setLihatSandi({ ...lihatSandi, [nama]: !lihatSandi[nama] })} />
+            <TombolLihatSandi tampil={lihatSandi} ubah={() => setLihatSandi(!lihatSandi)} />
           </span>
           {galat[nama] && <small>{galat[nama]}</small>}
         </label>)}
