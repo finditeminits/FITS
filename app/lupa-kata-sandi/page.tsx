@@ -67,6 +67,8 @@ function LupaKataSandi() {
           <p className="mt-1.5 mb-0">{dikirimUlang
             ? 'Jika email terdaftar, periksa kotak masuk atau spam sesaat lagi. Gunakan tautan terbaru yang kamu terima.'
             : 'Jika email terdaftar di FITS, tautan pemulihan akan dikirimkan. Periksa kotak masuk atau folder spam.'}</p>
+          {/* Hasil kirim selalu sama (lihat kirimTautanPemulihan), jadi keterlambatan email dijelaskan untuk semua orang. */}
+          <p className="mt-1.5 mb-0">Email bisa datang beberapa menit kemudian. Kalau belum ada, tunggu beberapa menit sebelum menekan Kirim Ulang.</p>
         </div>
         {galat && <p className="m-0 text-xs text-red-700" role="alert">{galat}</p>}
         <button type="button" className={TOMBOL_KEDUA} onClick={kirimUlang} disabled={proses}>{proses ? 'Mengirim...' : 'Kirim Ulang'}</button>
@@ -74,7 +76,7 @@ function LupaKataSandi() {
       </div> : <form method="post" noValidate onSubmit={kirim} className={KARTU_FORM}>
         <label className={galat ? '[&_input]:!border-red-600 [&_input]:!bg-red-50' : ''}>
           <span>Email ITS <span className="text-red-600">*</span></span>
-          <input type="email" name="email" autoComplete="email" placeholder="5026xxxxxx@student.its.ac.id" value={email} onChange={(e) => { setEmail(e.target.value); setGalat(''); }}
+          <input type="email" name="email" autoComplete="email" placeholder="Email @student.its.ac.id atau @its.ac.id" value={email} onChange={(e) => { setEmail(e.target.value); setGalat(''); }}
             aria-invalid={!!galat} aria-describedby={galat ? 'galat-email-pemulihan' : undefined} />
           {galat && <small id="galat-email-pemulihan" role="alert">{galat}</small>}
         </label>

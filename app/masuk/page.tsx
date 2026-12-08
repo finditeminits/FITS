@@ -10,6 +10,7 @@ import { kirimUlangTautan } from '../daftar/repository';
 import { jamWIB, masuk, periksaIsianMasuk } from './repository';
 import type { GalatMasuk, IsianMasuk } from './types';
 import logo from '../logo.png';
+import { TombolLihatSandi } from '../komponen/tombol-lihat-sandi';
 
 type Pesan = { nada: 'info' | 'galat'; teks: string };
 
@@ -76,10 +77,10 @@ function Login() {
         {pesan && <p className={'login-message ' + (pesan.nada === 'galat' ? 'rounded-lg bg-red-50 px-3 py-2.5 !text-red-700' : 'rounded-lg bg-[#edf3fa] px-3 py-2.5')} role={pesan.nada === 'galat' ? 'alert' : 'status'}>{pesan.teks}</p>}
         {emailVerifikasi && <button type="button" className="h-11 cursor-pointer rounded-lg border border-[#073a75] bg-white text-[13px] font-bold text-[#073a75] disabled:opacity-60" onClick={kirimUlang} disabled={proses}>Kirim Ulang Tautan Verifikasi</button>}
         <label className={galat.identitas ? '[&_input]:!border-red-600 [&_input]:!bg-red-50' : ''}>Email ITS atau NRP
-          <input name="identitas" autoComplete="username" placeholder="5026xxxxxx@student.its.ac.id atau NRP" value={isian.identitas} onChange={(e) => setIsian({ ...isian, identitas: e.target.value })} />
+          <input name="identitas" autoComplete="username" placeholder="5026xxxxxx atau nama@its.ac.id" value={isian.identitas} onChange={(e) => setIsian({ ...isian, identitas: e.target.value })} />
           {galat.identitas && <small className="mt-1 block font-normal text-red-700">{galat.identitas}</small>}
         </label>
-        <div><label className={galat.kataSandi ? '[&_input]:!border-red-600 [&_input]:!bg-red-50' : ''}>Kata Sandi<span className="password-field"><input name="password" autoComplete="current-password" type={showPassword ? 'text' : 'password'} placeholder="Masukkan kata sandi" value={isian.kataSandi} onChange={(e) => setIsian({ ...isian, kataSandi: e.target.value })} /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}><img src="/uc02/14f75.svg" alt="" /></button></span>
+        <div><label className={galat.kataSandi ? '[&_input]:!border-red-600 [&_input]:!bg-red-50' : ''}>Kata Sandi<span className="password-field"><input name="password" autoComplete="current-password" type={showPassword ? 'text' : 'password'} placeholder="Masukkan kata sandi" value={isian.kataSandi} onChange={(e) => setIsian({ ...isian, kataSandi: e.target.value })} /><TombolLihatSandi tampil={showPassword} ubah={() => setShowPassword(!showPassword)} /></span>
           {galat.kataSandi && <small className="mt-1 block font-normal text-red-700">{galat.kataSandi}</small>}</label>
           <Link className="forgot w-fit no-underline" href="/lupa-kata-sandi">Lupa Kata Sandi?</Link></div>
         <button className="login-submit disabled:cursor-wait disabled:bg-[#e1e4e9]" type="submit" disabled={proses}>{proses ? 'Memproses...' : 'MASUK'}</button>

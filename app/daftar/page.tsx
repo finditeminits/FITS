@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { daftarAkun, periksaIsian } from './repository';
 import type { GalatIsian, IsianDaftar, NamaIsian } from './types';
 import logo from '../logo.png';
+import { TombolLihatSandi } from '../komponen/tombol-lihat-sandi';
 
 const KOSONG: IsianDaftar = { nama: '', nrp: '', email: '', kataSandi: '', ulangan: '' };
 const KOLOM: { nama: NamaIsian; label: string; jenis: string; petunjuk: string; auto: string }[] = [
@@ -23,7 +24,8 @@ export default function DaftarAkun() {
   const [galat, setGalat] = useState<GalatIsian>({});
   const [pesan, setPesan] = useState('');
   const [proses, setProses] = useState(false);
-  const [lihatSandi, setLihatSandi] = useState(false);
+  // Tiap isian kata sandi punya tombol mata sendiri.
+  const [lihatSandi, setLihatSandi] = useState<Partial<Record<'kataSandi' | 'ulangan', boolean>>>({});
 
   const ubah = (nama: NamaIsian, nilai: string) => setIsian({ ...isian, [nama]: nilai });
 
@@ -70,12 +72,10 @@ export default function DaftarAkun() {
         {(['kataSandi', 'ulangan'] as const).map((nama) => <label key={nama} className={galat[nama] ? '[&_input]:!border-red-600 [&_input]:!bg-red-50' : ''}>
           <span>{nama === 'kataSandi' ? 'Kata Sandi' : 'Ulangi Kata Sandi'} <span className="text-red-600">*</span></span>
           <span className="relative block [&_button]:absolute [&_button]:top-3 [&_button]:right-2.5 [&_button]:cursor-pointer [&_button]:border-0 [&_button]:bg-transparent [&_button]:p-0 [&_img]:block [&_img]:h-5 [&_img]:w-5">
-            <input type={lihatSandi ? 'text' : 'password'} name={nama} autoComplete="new-password"
+            <input type={lihatSandi[nama] ? 'text' : 'password'} name={nama} autoComplete="new-password"
               placeholder={nama === 'kataSandi' ? 'Buat kata sandi (min. 8 karakter)' : 'Ulangi kata sandi'}
               value={isian[nama]} onChange={(e) => ubah(nama, e.target.value)} />
-            <button type="button" onClick={() => setLihatSandi(!lihatSandi)} aria-label={lihatSandi ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}>
-              <img src="/uc01/eye-off.svg" alt="" />
-            </button>
+            <TombolLihatSandi tampil={!!lihatSandi[nama]} ubah={() => setLihatSandi({ ...lihatSandi, [nama]: !lihatSandi[nama] })} />
           </span>
           {galat[nama] && <small>{galat[nama]}</small>}
         </label>)}
