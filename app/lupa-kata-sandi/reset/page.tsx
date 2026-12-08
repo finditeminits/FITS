@@ -20,7 +20,7 @@ export default function ResetKataSandi() {
   const [galat, setGalat] = useState<GalatSandiBaru>({});
   const [pesan, setPesan] = useState('');
   // Tiap isian kata sandi punya tombol mata sendiri.
-  const [lihatSandi, setLihatSandi] = useState<Partial<Record<keyof IsianSandiBaru, boolean>>>({});
+  const [lihatSandi, setLihatSandi] = useState(false);
   const [proses, setProses] = useState(false);
   const pemulihan = useRef<ReturnType<typeof mulaiPemulihan> | undefined>(undefined);
 
@@ -69,9 +69,9 @@ export default function ResetKataSandi() {
           {KOLOM.map((k) => <label key={k.nama} className={galat[k.nama] ? '[&_input]:!border-red-600 [&_input]:!bg-red-50' : ''}>
             <span>{k.label} <span className="text-red-600">*</span></span>
             <span className="relative block [&_button]:absolute [&_button]:top-3 [&_button]:right-2.5 [&_button]:cursor-pointer [&_button]:border-0 [&_button]:bg-transparent [&_button]:p-0 [&_img]:block [&_img]:h-5 [&_img]:w-5">
-              <input type={lihatSandi[k.nama] ? 'text' : 'password'} name={k.nama} autoComplete="new-password" placeholder={k.petunjuk}
+              <input type={lihatSandi ? 'text' : 'password'} name={k.nama} autoComplete="new-password" placeholder={k.petunjuk}
                 value={isian[k.nama]} onChange={(e) => setIsian({ ...isian, [k.nama]: e.target.value })} />
-              <TombolLihatSandi tampil={!!lihatSandi[k.nama]} ubah={() => setLihatSandi({ ...lihatSandi, [k.nama]: !lihatSandi[k.nama] })} />
+              <TombolLihatSandi tampil={lihatSandi} ubah={() => setLihatSandi(!lihatSandi)} />
             </span>
             {galat[k.nama] && <small>{galat[k.nama]}</small>}
           </label>)}
