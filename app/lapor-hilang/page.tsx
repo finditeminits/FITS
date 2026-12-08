@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, type FormEvent } from 'react';
+import { isAuthRetryableFetchError, isAuthSessionMissingError } from '@supabase/supabase-js';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../supabase';
@@ -84,7 +85,15 @@ export default function Home() {
     const idTemuan = keputusan.jenis === 'barang-sama' ? keputusan.idLaporan : null;
     try {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError || !user) { gagalSimpan('Silakan masuk terlebih dahulu sebelum menyimpan laporan.'); return; }
+      if (isAuthRetryableFetchError(authError)) {
+        gagalSimpan('Laporan belum bisa disimpan. Periksa koneksi internetmu, lalu coba lagi.');
+        return;
+      }
+      if (authError && !isAuthSessionMissingError(authError)) {
+        gagalSimpan('Akun belum bisa diverifikasi. Coba simpan laporan lagi.');
+        return;
+      }
+      if (!user) { gagalSimpan('Silakan masuk terlebih dahulu sebelum menyimpan laporan.'); return; }
       let photoPath: string | null = null;
       if (photo) {
         if (uploadedPhoto.current?.file === photo) photoPath = uploadedPhoto.current.path;
